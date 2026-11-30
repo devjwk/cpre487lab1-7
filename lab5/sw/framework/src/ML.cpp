@@ -430,7 +430,7 @@ static std::string readTextFile(const std::string& path) {
 }
 
 
-static void testQuantizedModel(int bits) {
+void testQuantizedModel(int bits) {
     const std::string folder = "data/model_int" + std::to_string(bits);
     const Path modelPath(folder.c_str());
     std::istringstream csv(readTextFile(folder + "/quantization.csv"));
@@ -620,12 +620,194 @@ static void testQuantizedModel(int bits) {
     model.freeLayers();
 }
 
+#ifdef VARIABLE_MAC
+void testMixedPrecisionModel(const int layerBits[8], const char* label) {
+    struct QuantLayerSetting {
+        fp32 inputScale = 0.0f;
+        fp32 weightScale = 0.0f;
+        i32 inputZeroPoint = 0;
+    };
+
+    const char* names[8] = {
+        "conv1", "conv2", "conv3", "conv4",
+        "conv5", "conv6", "dense1", "dense2"
+    };
+
+    auto loadSettings = [&](int bits) {
+        std::vector<QuantLayerSetting> s(8);
+        const Path p = Path("data") / ("model_int" + std::to_string(bits));
+        std::ifstream file((p / "quantization.csv").c_str());
+        if (!file.is_open()) {
+            throw std::runtime_error("Could not open " + (p / "quantization.csv"));
+        }
+        std::string line;
+        std::getline(file, line);
+        while (std::getline(file, line)) {
+            if (line.empty()) continue;
+            std::stringstream ss(line);
+            std::string layerName, si, sw, zi;
+            std::getline(ss, layerName, ',');
+            std::getline(ss, si, ',');
+            std::getline(ss, sw, ',');
+            std::getline(ss, zi, ',');
+            for (size i = 0; i < 8; ++i) {
+                if (layerName == names[i]) {
+                    s[i].inputScale = std::stof(si);
+                    s[i].weightScale = std::stof(sw);
+                    s[i].inputZeroPoint = std::stoi(zi);
+                    break;
+                }
+            }
+        }
+        return s;
+    };
+
+    const auto s8 = loadSettings(8);
+    const auto s4 = loadSettings(4);
+    const auto s2 = loadSettings(2);
+    auto getSetting = [&](int bits, size idx) -> const QuantLayerSetting& {
+        if (bits == 2) return s2[idx];
+        if (bits == 4) return s4[idx];
+        return s8[idx];
+    };
+
+    Model model;
+    const auto addConv = [&](size index, const dimVec& inputDims,
+                             const dimVec& outputDims, const dimVec& weightDims) {
+        const int inB = layerBits[index];
+        const int outB = layerBits[index + 1];
+        const auto& current = getSetting(inB, index);
+        const auto& next = getSetting(outB, index + 1);
+        const std::string name = names[index];
+        const Path mp = Path("data") / ("model_int" + std::to_string(inB));
+        model.addLayer<ConvolutionalLayer>(
+            LayerParams{sizeof(i8), inputDims},
+            LayerParams{sizeof(i8), outputDims},
+            LayerParams{sizeof(i8), weightDims, mp / (name + "_weights.bin")},
+            LayerParams{sizeof(i32), {outputDims[2]}, mp / (name + "_biases.bin")},
+            current.inputScale, current.weightScale, current.inputZeroPoint,
+            next.inputScale, next.inputZeroPoint, outB, inB
+        );
+    };
+
+    const auto addPool = [&](const dimVec& inputDims, const dimVec& outputDims) {
+        model.addLayer<MaxPoolingLayer>(
+            LayerParams{sizeof(i8), inputDims},
+            LayerParams{sizeof(i8), outputDims},
+            true
+        );
+    };
+
+    addConv(0, {64, 64, 3},   {60, 60, 32},  {5, 5, 3, 32});
+    addConv(1, {60, 60, 32},  {56, 56, 32},  {5, 5, 32, 32});
+    addPool({56, 56, 32}, {28, 28, 32});
+    addConv(2, {28, 28, 32},  {26, 26, 64},  {3, 3, 32, 64});
+    addConv(3, {26, 26, 64},  {24, 24, 64},  {3, 3, 64, 64});
+    addPool({24, 24, 64}, {12, 12, 64});
+    addConv(4, {12, 12, 64},  {10, 10, 64},  {3, 3, 64, 64});
+    addConv(5, {10, 10, 64},  {8, 8, 128},   {3, 3, 64, 128});
+    addPool({8, 8, 128}, {4, 4, 128});
+
+    model.addLayer<FlattenLayer>(
+        LayerParams{sizeof(i8), {4, 4, 128}},
+        LayerParams{sizeof(i8), {2048}}
+    );
+
+    const int d1InB = layerBits[6], d2InB = layerBits[7];
+    const auto& dense1 = getSetting(d1InB, 6);
+    const auto& dense2 = getSetting(d2InB, 7);
+    const Path d1p = Path("data") / ("model_int" + std::to_string(d1InB));
+    const Path d2p = Path("data") / ("model_int" + std::to_string(d2InB));
+
+    model.addLayer<DenseLayer>(
+        LayerParams{sizeof(i8), {2048}},
+        LayerParams{sizeof(i8), {256}},
+        LayerParams{sizeof(i8), {2048, 256}, d1p / "dense1_weights.bin"},
+        LayerParams{sizeof(i32), {256}, d1p / "dense1_biases.bin"},
+        true, dense1.inputScale, dense1.weightScale, dense1.inputZeroPoint,
+        dense2.inputScale, dense2.inputZeroPoint, d2InB, d1InB
+    );
+    model.addLayer<DenseLayer>(
+        LayerParams{sizeof(i8), {256}},
+        LayerParams{sizeof(fp32), {200}},
+        LayerParams{sizeof(i8), {256, 200}, d2p / "dense2_weights.bin"},
+        LayerParams{sizeof(i32), {200}, d2p / "dense2_biases.bin"},
+        false, dense2.inputScale, dense2.weightScale, dense2.inputZeroPoint,
+        1.0f, 0, d2InB, d2InB
+    );
+    model.addLayer<SoftmaxLayer>(
+        LayerParams{sizeof(fp32), {200}},
+        LayerParams{sizeof(fp32), {200}}
+    );
+
+    model.allocLayers();
+    const int inB0 = layerBits[0];
+    const auto& conv1 = getSetting(inB0, 0);
+    const i32 quantMin = -(1 << (inB0 - 1));
+    const i32 quantMax = (1 << (inB0 - 1)) - 1;
+
+    std::cout << "=== Mixed-Precision Config: " << label << " ===\n";
+    for (size imageNum = 0; imageNum < NUM_TEST_IMAGES; ++imageNum) {
+        const std::string imageName = "image_" + std::to_string(imageNum);
+        LayerData image(LayerParams{sizeof(fp32), {64, 64, 3}, Path("data") / (imageName + ".bin")});
+        image.loadData();
+
+        LayerData inputQ(model[0].getInputParams());
+        inputQ.allocData();
+        for (size i = 0; i < 64 * 64 * 3; ++i) {
+            fp32 value = std::round(image.get<fp32>(i) * conv1.inputScale) + conv1.inputZeroPoint;
+            if (value < quantMin) value = quantMin;
+            if (value > quantMax) value = quantMax;
+            inputQ.get<i8>(i) = static_cast<i8>(value);
+        }
+
+        Timer timer("Full Inference");
+        timer.start();
+        const LayerData& output = model.inference(inputQ, Layer::InfType::NAIVE);
+        timer.stop();
+
+        std::vector<fp32> naiveOut(output.getParams().flat_count());
+        for (size i = 0; i < naiveOut.size(); ++i) naiveOut[i] = output.get<fp32>(i);
+
+        Timer accTimer("Accelerated Inference");
+        accTimer.start();
+        const LayerData& accOut = model.inference(inputQ, Layer::InfType::ACCELERATED);
+        accTimer.stop();
+
+        size mismatches = 0;
+        for (size i = 0; i < naiveOut.size(); ++i) {
+            if (accOut.get<fp32>(i) != naiveOut[i]) ++mismatches;
+        }
+        std::cout << label << ' ' << imageName
+                  << " ACCEL vs NAIVE mismatches: " << mismatches << " / " << naiveOut.size() << "\n";
+    }
+#ifndef ZEDBOARD
+    evaluateValidation(model, inB0, conv1.inputScale, conv1.inputZeroPoint);
+#endif
+    model.freeLayers();
+}
+#endif
+
 
 void runTests() {
     // Base input data path (determined from current directory of where you are running the command)
     Path basePath("data");  // May need to be altered for zedboards loading from SD Cards
 
-#ifdef ZEDBOARD
+#ifdef VARIABLE_MAC
+    #ifdef ZEDBOARD
+    const int chosenBits[8] = {8, 4, 4, 4, 4, 4, 8, 8};
+    testMixedPrecisionModel(chosenBits, "MIX_8_44444_88");
+    #else
+    const int cfg1[8] = {8, 8, 4, 4, 4, 4, 8, 8};
+    const int cfg2[8] = {8, 4, 4, 4, 4, 4, 8, 8};
+    const int cfg3[8] = {8, 8, 8, 4, 4, 4, 8, 8};
+    const int cfg4[8] = {8, 4, 4, 4, 4, 2, 8, 8};
+    testMixedPrecisionModel(cfg1, "MIX_88_4444_88");
+    testMixedPrecisionModel(cfg2, "MIX_8_44444_88");
+    testMixedPrecisionModel(cfg3, "MIX_888_444_88");
+    testMixedPrecisionModel(cfg4, "MIX_8_44442_88");
+    #endif
+#elif defined(ZEDBOARD)
     // Lab 5 on ZedBoard: Focus strictly on the target quantized model (NAIVE vs ACCELERATED)
     testQuantizedModel(MAC_BITS);
 #else

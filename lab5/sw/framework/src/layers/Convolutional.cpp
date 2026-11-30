@@ -137,7 +137,11 @@ void ConvolutionalLayer::computeAccelerated(const LayerData& dataIn) const {
                             dataIn.get<i8>(((p + r) * W + (q + s)) * C + c);
 
             for (size m = 0; m < M; ++m) {
+#ifdef VARIABLE_MAC
+                const i32 sum = macGroupVariable(&kernels[m * G], patch.data(), G, macBits) + offsets[m];
+#else
                 const i32 sum = macGroup(&kernels[m * G], patch.data(), G) + offsets[m];
+#endif
                 const fp32 restored = static_cast<fp32>(sum) / accScale;
                 const fp32 relu = restored > 0.0f ? restored : 0.0f;
                 fp32 clipped = std::round(relu * so) + zo;

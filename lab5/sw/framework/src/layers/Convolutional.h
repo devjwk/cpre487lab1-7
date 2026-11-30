@@ -31,7 +31,8 @@ class ConvolutionalLayer : public Layer {
         i32 inputZeroPoint,
         fp32 outputScale,
         i32 outputZeroPoint,
-        int bits = 8
+        int bits = 8,
+        int inBits = -1
     )
         : ConvolutionalLayer(inParams, outParams, weightParams, biasParams) {
         quantized = true;
@@ -42,6 +43,7 @@ class ConvolutionalLayer : public Layer {
         zo = outputZeroPoint;
         quantMin = -(1 << (bits - 1));
         quantMax = (1 << (bits - 1)) - 1;
+        macBits = (inBits > 0) ? inBits : bits;
     }
 
     // Getters
@@ -85,7 +87,8 @@ class ConvolutionalLayer : public Layer {
     fp32 so = 1.0f;
     i32 zo = 0;
     i32 quantMin = -128;
-    i32 quantMax = 127; 
+    i32 quantMax = 127;
+    int macBits = 8;
 };
 
 }  // namespace ML

@@ -74,4 +74,59 @@ inline i32 macGroup(const i8* weights, const i8* acts, std::size_t n) {
     return acc;
 }
 
+#ifndef ZEDBOARD
+// PC software model of the Spatial Accumulation variable_mac.vhd
+inline i32 macSendVariable(const ui32* words, std::size_t n) {
+    i32 acc = 0;
+    for (std::size_t i = 0; i < n; i++) {
+        ui32 w = words[i];
+        ui32 mode = (w >> 16) & 0x3u;
+        if (mode == 2u) {
+            acc += macField(w, 8, 8) * macField(w, 0, 8);
+        } else if (mode == 1u) {
+            acc += macField(w, 4, 4) * macField(w, 0, 4);
+            acc += macField(w, 12, 4) * macField(w, 8, 4);
+        } else {
+            acc += macField(w, 2, 2) * macField(w, 0, 2);
+            acc += macField(w, 6, 2) * macField(w, 4, 2);
+            acc += macField(w, 10, 2) * macField(w, 8, 2);
+            acc += macField(w, 14, 2) * macField(w, 12, 2);
+        }
+    }
+    return acc;
+}
+#endif
+
+// Spatial variable_mac packing:
+//   8-bit (mode=10): 1 pair per 32-bit word
+//   4-bit (mode=01): 2 pairs per 32-bit word (2x fewer FIFO writes)
+//   2-bit (mode=00): 4 pairs per 32-bit word (4x fewer FIFO writes)
+inline i32 macGroupVariable(const i8* weights, const i8* acts, std::size_t n, int bits) {
+    static ui32 words[MAC_MAX_WORDS];
+    const std::size_t lanes = (bits == 2) ? 4 : (bits == 4 ? 2 : 1);
+    const ui32 mode = (bits == 2) ? 0u : (bits == 4 ? 1u : 2u);
+    const ui32 mask = (1u << bits) - 1;
+    i32 acc = 0;
+
+    std::size_t idx = 0;
+    while (idx < n) {
+        std::size_t wcount = 0;
+        while (idx < n && wcount < MAC_MAX_WORDS) {
+            ui32 word = mode << 16;
+            for (std::size_t lane = 0; lane < lanes && idx < n; ++lane, ++idx) {
+                ui32 pair = ((static_cast<ui32>(weights[idx]) & mask) << bits) |
+                             (static_cast<ui32>(acts[idx]) & mask);
+                word |= pair << (lane * 2 * bits);
+            }
+            words[wcount++] = word;
+        }
+#ifdef ZEDBOARD
+        acc += macSend(words, wcount);
+#else
+        acc += macSendVariable(words, wcount);
+#endif
+    }
+    return acc;
+}
+
 }  // namespace ML

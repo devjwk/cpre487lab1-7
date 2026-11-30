@@ -25,7 +25,8 @@ class DenseLayer : public Layer {
                bool applyRelu, fp32 inputScale, fp32 weightScale,
                i32 inputZeroPoint, fp32 outputScale = 1.0f,
                i32 outputZeroPoint = 0,
-               int  bits = 8)
+               int  bits = 8,
+               int inBits = -1)
         : DenseLayer(inParams, outParams, weightParams, biasParams, applyRelu) {
         quantized = true;
         si = inputScale;
@@ -35,6 +36,7 @@ class DenseLayer : public Layer {
         zo = outputZeroPoint;
         quantMin = -(1 << (bits - 1));
         quantMax = (1 << (bits - 1)) - 1;
+        macBits = (inBits > 0) ? inBits : bits;
     }
 
     // Getters
@@ -126,8 +128,13 @@ class DenseLayer : public Layer {
                 row[n] = weightData.get<i8>(n * M + m);
                 wsum += row[n];
             }
+#ifdef VARIABLE_MAC
+            const i32 sum = macGroupVariable(row.data(), in.data(), N, macBits)
+                          + biasData.get<i32>(m) - zi * wsum;
+#else
             const i32 sum = macGroup(row.data(), in.data(), N)
                           + biasData.get<i32>(m) - zi * wsum;
+#endif
             const fp32 restored = static_cast<fp32>(sum) / accScale;
 
             if (applyRelu) {
@@ -159,6 +166,7 @@ class DenseLayer : public Layer {
     i32 zo = 0;
     i32 quantMin = -128;
     i32 quantMax = 127;
+    int macBits = 8;
 };
 
 }  // namespace ML
