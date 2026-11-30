@@ -645,10 +645,11 @@ void testMixedPrecisionModel(const int layerBits[8], const char* label) {
         while (std::getline(file, line)) {
             if (line.empty()) continue;
             std::stringstream ss(line);
-            std::string layerName, si, sw, zi;
+            std::string layerName, si, sw, sb, zi;
             std::getline(ss, layerName, ',');
             std::getline(ss, si, ',');
             std::getline(ss, sw, ',');
+            std::getline(ss, sb, ',');
             std::getline(ss, zi, ',');
             for (size i = 0; i < 8; ++i) {
                 if (layerName == names[i]) {
