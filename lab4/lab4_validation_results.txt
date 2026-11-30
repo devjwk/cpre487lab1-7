@@ -1,0 +1,38 @@
+INT8 image_0
+Timer Full Inference: elapsed=68.972000ms
+INT8 image_0 predicted class: 170 (confidence 0.784907)
+INT8 image_1
+Timer Full Inference: elapsed=46.314999ms
+INT8 image_1 predicted class: 106 (confidence 0.120164)
+INT8 image_2
+Timer Full Inference: elapsed=46.943001ms
+INT8 image_2 predicted class: 128 (confidence 0.224101)
+Validation INT8 | Top-1: 242/1000 (24.2%) | Top-10: 609/1000 (60.9%)
+INT4 image_0
+Timer Full Inference: elapsed=48.779999ms
+INT4 image_0 predicted class: 110 (confidence 0.172665)
+INT4 image_1
+Timer Full Inference: elapsed=48.828999ms
+INT4 image_1 predicted class: 106 (confidence 0.587135)
+INT4 image_2
+Timer Full Inference: elapsed=48.541000ms
+INT4 image_2 predicted class: 98 (confidence 0.214944)
+Validation INT4 | Top-1: 51/1000 (5.1%) | Top-10: 243/1000 (24.3%)
+INT2 image_0
+Timer Full Inference: elapsed=47.526001ms
+INT2 image_0 predicted class: 0 (confidence 0.005)
+INT2 image_1
+Timer Full Inference: elapsed=47.188000ms
+INT2 image_1 predicted class: 0 (confidence 0.005)
+INT2 image_2
+Timer Full Inference: elapsed=47.148998ms
+INT2 image_2 predicted class: 0 (confidence 0.005)
+Validation INT2 | Top-1: 7/1000 (0.7%) | Top-10: 52/1000 (5.2%)
+[[36mInfo[39m]: --- Running Inference Test, image 0 ---
+Timer Full Inference: elapsed=114.099998ms
+[[36mInfo[39m]: --- Running Inference Test, image 1 ---
+Timer Full Inference: elapsed=113.960999ms
+[[36mInfo[39m]: --- Running Inference Test, image 2 ---
+Timer Full Inference: elapsed=112.890999ms
+Validation FP32 | Top-1: 232/1000 (23.2%) | Top-10: 607/1000 (60.7%)
+----- ML::runTests() COMPLETE -----
