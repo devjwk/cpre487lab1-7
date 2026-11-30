@@ -1,7 +1,7 @@
 Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
 -----------------------------------------------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2020.1 (lin64) Build 2902540 Wed May 27 19:54:35 MDT 2020
-| Date         : Mon Nov 30 17:28:15 2026
+| Date         : Mon Nov 30 17:30:35 2026
 | Host         : linuxvdi-f26-20.ece.iastate.edu running 64-bit unknown
 | Command      : report_timing_summary -file /home/jwk0425/cpre487/lab5/reports/variable_mac/variable_mac_timing_summary.rpt
 | Design       : staged_mac_bd_wrapper
@@ -128,7 +128,7 @@ Table of Contents
 
     WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
     -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
-     -8.215     -181.821                     29                 5009        0.036        0.000                      0                 5009        3.750        0.000                       0                  1555  
+     -8.178     -337.711                     54                 5309        0.009        0.000                      0                 5309        3.750        0.000                       0                  1650  
 
 
 Timing constraints are not met.
@@ -151,7 +151,7 @@ clk_fpga_0  {0.000 5.000}      10.000          100.000
 
 Clock             WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
 -----             -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
-clk_fpga_0         -8.215     -181.821                     29                 5009        0.036        0.000                      0                 5009        3.750        0.000                       0                  1555  
+clk_fpga_0         -8.178     -337.711                     54                 5309        0.009        0.000                      0                 5309        3.750        0.000                       0                  1650  
 
 
 ------------------------------------------------------------------------------------------------
@@ -182,28 +182,28 @@ Path Group    From Clock    To Clock          WNS(ns)      TNS(ns)  TNS Failing 
 From Clock:  clk_fpga_0
   To Clock:  clk_fpga_0
 
-Setup :           29  Failing Endpoints,  Worst Slack       -8.215ns,  Total Violation     -181.821ns
-Hold  :            0  Failing Endpoints,  Worst Slack        0.036ns,  Total Violation        0.000ns
+Setup :           54  Failing Endpoints,  Worst Slack       -8.178ns,  Total Violation     -337.711ns
+Hold  :            0  Failing Endpoints,  Worst Slack        0.009ns,  Total Violation        0.000ns
 PW    :            0  Failing Endpoints,  Worst Slack        3.750ns,  Total Violation        0.000ns
 ---------------------------------------------------------------------------------------------------
 
 
 Max Delay Paths
 --------------------------------------------------------------------------------------
-Slack (VIOLATED) :        -8.215ns  (required time - arrival time)
-  Source:                 staged_mac_bd_i/variable_mac_0/inst/acc0__192_carry__0_i_1_psbram_2/C
+Slack (VIOLATED) :        -8.178ns  (required time - arrival time)
+  Source:                 staged_mac_bd_i/variable_mac_0/inst/s1_mode_reg[1]_rep__0/C
                             (rising edge-triggered cell FDRE clocked by clk_fpga_0  {rise@0.000ns fall@5.000ns period=10.000ns})
-  Destination:            staged_mac_bd_i/variable_mac_0/inst/acc_reg[30]/D
+  Destination:            staged_mac_bd_i/variable_mac_0/inst/mo_data_reg[31]/D
                             (rising edge-triggered cell FDRE clocked by clk_fpga_0  {rise@0.000ns fall@5.000ns period=10.000ns})
   Path Group:             clk_fpga_0
   Path Type:              Setup (Max at Slow Process Corner)
   Requirement:            10.000ns  (clk_fpga_0 rise@10.000ns - clk_fpga_0 rise@0.000ns)
-  Data Path Delay:        18.016ns  (logic 8.433ns (46.809%)  route 9.583ns (53.191%))
-  Logic Levels:           25  (CARRY4=12 LUT3=3 LUT4=4 LUT5=2 LUT6=4)
-  Clock Path Skew:        -0.107ns (DCD - SCD + CPR)
-    Destination Clock Delay (DCD):    2.643ns = ( 12.643 - 10.000 ) 
-    Source Clock Delay      (SCD):    2.979ns
-    Clock Pessimism Removal (CPR):    0.229ns
+  Data Path Delay:        17.746ns  (logic 8.674ns (48.880%)  route 9.072ns (51.120%))
+  Logic Levels:           24  (CARRY4=13 LUT4=3 LUT5=3 LUT6=5)
+  Clock Path Skew:        -0.061ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    2.830ns = ( 12.830 - 10.000 ) 
+    Source Clock Delay      (SCD):    3.138ns
+    Clock Pessimism Removal (CPR):    0.247ns
   Clock Uncertainty:      0.154ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE
     Total System Jitter     (TSJ):    0.071ns
     Total Input Jitter      (TIJ):    0.300ns
@@ -217,74 +217,73 @@ Slack (VIOLATED) :        -8.215ns  (required time - arrival time)
     PS7_X0Y0             PS7                          0.000     0.000 r  staged_mac_bd_i/processing_system7_0/inst/PS7_i/FCLKCLK[0]
                          net (fo=1, routed)           1.193     1.193    staged_mac_bd_i/processing_system7_0/inst/FCLK_CLK_unbuffered[0]
     BUFGCTRL_X0Y16       BUFG (Prop_bufg_I_O)         0.101     1.294 r  staged_mac_bd_i/processing_system7_0/inst/buffer_fclk_clk_0.FCLK_CLK_0_BUFG/O
-                         net (fo=1555, routed)        1.685     2.979    staged_mac_bd_i/variable_mac_0/inst/ACLK
-    SLICE_X31Y71         FDRE                                         r  staged_mac_bd_i/variable_mac_0/inst/acc0__192_carry__0_i_1_psbram_2/C
+                         net (fo=1650, routed)        1.844     3.138    staged_mac_bd_i/variable_mac_0/inst/ACLK
+    SLICE_X46Y101        FDRE                                         r  staged_mac_bd_i/variable_mac_0/inst/s1_mode_reg[1]_rep__0/C
   -------------------------------------------------------------------    -------------------
-    SLICE_X31Y71         FDRE (Prop_fdre_C_Q)         0.456     3.435 r  staged_mac_bd_i/variable_mac_0/inst/acc0__192_carry__0_i_1_psbram_2/Q
-                         net (fo=276, routed)         1.096     4.531    staged_mac_bd_i/variable_mac_0/inst/SD_AXIS_TDATA[17]
-    SLICE_X33Y72         LUT6 (Prop_lut6_I4_O)        0.124     4.655 r  staged_mac_bd_i/variable_mac_0/inst/acc0__1_carry__1_i_13/O
-                         net (fo=2, routed)           0.644     5.299    staged_mac_bd_i/variable_mac_0/inst/acc0__1_carry__1_i_13_n_0
-    SLICE_X33Y73         LUT6 (Prop_lut6_I1_O)        0.124     5.423 f  staged_mac_bd_i/variable_mac_0/inst/acc0__1_carry__1_i_11_comp/O
-                         net (fo=7, routed)           0.365     5.788    staged_mac_bd_i/variable_mac_0/inst/acc0__1_carry__1_i_11_n_0
-    SLICE_X33Y72         LUT4 (Prop_lut4_I3_O)        0.124     5.912 r  staged_mac_bd_i/variable_mac_0/inst/acc0__1_carry__1_i_9/O
-                         net (fo=46, routed)          0.666     6.578    staged_mac_bd_i/variable_mac_0/inst/acc0__1_carry__1_i_9_n_0
-    SLICE_X32Y71         LUT3 (Prop_lut3_I1_O)        0.153     6.731 r  staged_mac_bd_i/variable_mac_0/inst/acc0__1_carry__1_i_1/O
-                         net (fo=2, routed)           0.708     7.439    staged_mac_bd_i/variable_mac_0/inst/acc0__1_carry__1_i_1_n_0
-    SLICE_X32Y71         LUT4 (Prop_lut4_I3_O)        0.331     7.770 r  staged_mac_bd_i/variable_mac_0/inst/acc0__1_carry__1_i_5/O
-                         net (fo=1, routed)           0.000     7.770    staged_mac_bd_i/variable_mac_0/inst/acc0__1_carry__1_i_5_n_0
-    SLICE_X32Y71         CARRY4 (Prop_carry4_S[3]_CO[3])
-                                                      0.376     8.146 r  staged_mac_bd_i/variable_mac_0/inst/acc0__1_carry__1/CO[3]
-                         net (fo=1, routed)           0.000     8.146    staged_mac_bd_i/variable_mac_0/inst/acc0__1_carry__1_n_0
-    SLICE_X32Y72         CARRY4 (Prop_carry4_CI_O[1])
-                                                      0.323     8.469 r  staged_mac_bd_i/variable_mac_0/inst/acc0__1_carry__2/O[1]
-                         net (fo=2, routed)           0.471     8.940    staged_mac_bd_i/variable_mac_0/inst/acc0__1_carry__2_n_6
-    SLICE_X33Y73         LUT5 (Prop_lut5_I1_O)        0.306     9.246 r  staged_mac_bd_i/variable_mac_0/inst/acc0__96_carry__2_i_2/O
-                         net (fo=2, routed)           0.727     9.973    staged_mac_bd_i/variable_mac_0/inst/acc0__96_carry__2_i_2_n_0
-    SLICE_X35Y72         LUT4 (Prop_lut4_I3_O)        0.124    10.097 r  staged_mac_bd_i/variable_mac_0/inst/acc0__96_carry__2_i_6/O
-                         net (fo=1, routed)           0.000    10.097    staged_mac_bd_i/variable_mac_0/inst/acc0__96_carry__2_i_6_n_0
-    SLICE_X35Y72         CARRY4 (Prop_carry4_S[2]_O[3])
-                                                      0.352    10.449 r  staged_mac_bd_i/variable_mac_0/inst/acc0__96_carry__2/O[3]
-                         net (fo=2, routed)           0.470    10.919    staged_mac_bd_i/variable_mac_0/inst/acc0__96_carry__2_n_4
-    SLICE_X38Y72         LUT6 (Prop_lut6_I1_O)        0.306    11.225 r  staged_mac_bd_i/variable_mac_0/inst/acc0__192_carry__2_i_1/O
-                         net (fo=2, routed)           0.575    11.800    staged_mac_bd_i/variable_mac_0/inst/acc0__192_carry__2_i_1_n_0
-    SLICE_X36Y73         LUT4 (Prop_lut4_I0_O)        0.124    11.924 r  staged_mac_bd_i/variable_mac_0/inst/acc0__192_carry__2_i_5/O
-                         net (fo=1, routed)           0.000    11.924    staged_mac_bd_i/variable_mac_0/inst/acc0__192_carry__2_i_5_n_0
-    SLICE_X36Y73         CARRY4 (Prop_carry4_S[3]_CO[3])
-                                                      0.376    12.300 r  staged_mac_bd_i/variable_mac_0/inst/acc0__192_carry__2/CO[3]
-                         net (fo=1, routed)           0.000    12.300    staged_mac_bd_i/variable_mac_0/inst/acc0__192_carry__2_n_0
-    SLICE_X36Y74         CARRY4 (Prop_carry4_CI_O[0])
-                                                      0.219    12.519 r  staged_mac_bd_i/variable_mac_0/inst/acc0__192_carry__3/O[0]
-                         net (fo=3, routed)           0.635    13.154    staged_mac_bd_i/variable_mac_0/inst/acc0__192_carry__3_n_7
-    SLICE_X37Y74         LUT3 (Prop_lut3_I0_O)        0.295    13.449 r  staged_mac_bd_i/variable_mac_0/inst/acc0__284_carry__3_i_7/O
-                         net (fo=1, routed)           0.000    13.449    staged_mac_bd_i/variable_mac_0/inst/acc0__284_carry__3_i_7_n_0
-    SLICE_X37Y74         CARRY4 (Prop_carry4_S[1]_O[2])
-                                                      0.580    14.029 r  staged_mac_bd_i/variable_mac_0/inst/acc0__284_carry__3/O[2]
-                         net (fo=2, routed)           0.478    14.507    staged_mac_bd_i/variable_mac_0/inst/acc0__284_carry__3_n_5
-    SLICE_X38Y75         LUT6 (Prop_lut6_I5_O)        0.302    14.809 r  staged_mac_bd_i/variable_mac_0/inst/acc0__375_carry__4_i_4/O
-                         net (fo=2, routed)           0.557    15.366    staged_mac_bd_i/variable_mac_0/inst/acc0__375_carry__4_i_4_n_0
-    SLICE_X39Y74         CARRY4 (Prop_carry4_DI[0]_O[2])
-                                                      0.556    15.922 r  staged_mac_bd_i/variable_mac_0/inst/acc0__375_carry__4/O[2]
-                         net (fo=3, routed)           0.761    16.683    staged_mac_bd_i/variable_mac_0/inst/acc0__375_carry__4_n_5
-    SLICE_X42Y74         LUT3 (Prop_lut3_I2_O)        0.302    16.985 r  staged_mac_bd_i/variable_mac_0/inst/acc0__470_carry__2_i_5/O
-                         net (fo=1, routed)           0.000    16.985    staged_mac_bd_i/variable_mac_0/inst/acc0__470_carry__2_i_5_n_0
-    SLICE_X42Y74         CARRY4 (Prop_carry4_S[3]_CO[3])
-                                                      0.376    17.361 r  staged_mac_bd_i/variable_mac_0/inst/acc0__470_carry__2/CO[3]
-                         net (fo=1, routed)           0.009    17.370    staged_mac_bd_i/variable_mac_0/inst/acc0__470_carry__2_n_0
-    SLICE_X42Y75         CARRY4 (Prop_carry4_CI_O[0])
-                                                      0.219    17.589 r  staged_mac_bd_i/variable_mac_0/inst/acc0__470_carry__3/O[0]
-                         net (fo=1, routed)           0.589    18.179    staged_mac_bd_i/variable_mac_0/inst/acc0__470_carry__3_n_7
-    SLICE_X43Y75         CARRY4 (Prop_carry4_S[0]_O[2])
-                                                      0.842    19.021 r  staged_mac_bd_i/variable_mac_0/inst/acc0__544_carry__4/O[2]
-                         net (fo=3, routed)           0.332    19.353    staged_mac_bd_i/variable_mac_0/inst/PCIN[25]
-    SLICE_X45Y75         LUT5 (Prop_lut5_I0_O)        0.302    19.655 r  staged_mac_bd_i/variable_mac_0/inst/acc0__610_carry__4_i_3/O
-                         net (fo=1, routed)           0.498    20.154    staged_mac_bd_i/variable_mac_0/inst/acc0__610_carry__4_i_3_n_0
-    SLICE_X41Y75         CARRY4 (Prop_carry4_DI[1]_CO[3])
-                                                      0.507    20.661 r  staged_mac_bd_i/variable_mac_0/inst/acc0__610_carry__4/CO[3]
-                         net (fo=1, routed)           0.000    20.661    staged_mac_bd_i/variable_mac_0/inst/acc0__610_carry__4_n_0
-    SLICE_X41Y76         CARRY4 (Prop_carry4_CI_O[1])
-                                                      0.334    20.995 r  staged_mac_bd_i/variable_mac_0/inst/acc0__610_carry__5/O[1]
-                         net (fo=1, routed)           0.000    20.995    staged_mac_bd_i/variable_mac_0/inst/acc0[30]
-    SLICE_X41Y76         FDRE                                         r  staged_mac_bd_i/variable_mac_0/inst/acc_reg[30]/D
+    SLICE_X46Y101        FDRE (Prop_fdre_C_Q)         0.518     3.656 r  staged_mac_bd_i/variable_mac_0/inst/s1_mode_reg[1]_rep__0/Q
+                         net (fo=93, routed)          0.709     4.365    staged_mac_bd_i/variable_mac_0/inst/s1_mode_reg[1]_rep__0_n_0
+    SLICE_X49Y100        LUT4 (Prop_lut4_I1_O)        0.124     4.489 r  staged_mac_bd_i/variable_mac_0/inst/next_acc0__1_carry__0_i_13/O
+                         net (fo=1, routed)           0.943     5.432    staged_mac_bd_i/variable_mac_0/inst/B[4]
+    SLICE_X48Y103        LUT6 (Prop_lut6_I4_O)        0.124     5.556 r  staged_mac_bd_i/variable_mac_0/inst/next_acc0__1_carry__0_i_8/O
+                         net (fo=1, routed)           0.000     5.556    staged_mac_bd_i/variable_mac_0/inst/next_acc0__1_carry__0_i_8_n_0
+    SLICE_X48Y103        CARRY4 (Prop_carry4_S[0]_CO[3])
+                                                      0.532     6.088 r  staged_mac_bd_i/variable_mac_0/inst/next_acc0__1_carry__0/CO[3]
+                         net (fo=1, routed)           0.000     6.088    staged_mac_bd_i/variable_mac_0/inst/next_acc0__1_carry__0_n_0
+    SLICE_X48Y104        CARRY4 (Prop_carry4_CI_O[2])
+                                                      0.239     6.327 r  staged_mac_bd_i/variable_mac_0/inst/next_acc0__1_carry__1/O[2]
+                         net (fo=2, routed)           0.454     6.781    staged_mac_bd_i/variable_mac_0/inst/next_acc0__1_carry__1_n_5
+    SLICE_X50Y103        LUT6 (Prop_lut6_I0_O)        0.302     7.083 r  staged_mac_bd_i/variable_mac_0/inst/i___1_carry__1_i_1/O
+                         net (fo=2, routed)           0.742     7.824    staged_mac_bd_i/variable_mac_0/inst/i___1_carry__1_i_1_n_0
+    SLICE_X47Y103        LUT6 (Prop_lut6_I0_O)        0.124     7.948 r  staged_mac_bd_i/variable_mac_0/inst/i___1_carry__1_i_5/O
+                         net (fo=1, routed)           0.000     7.948    staged_mac_bd_i/variable_mac_0/inst/i___1_carry__1_i_5_n_0
+    SLICE_X47Y103        CARRY4 (Prop_carry4_S[3]_CO[3])
+                                                      0.401     8.349 r  staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__0/i___1_carry__1/CO[3]
+                         net (fo=1, routed)           0.000     8.349    staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__0/i___1_carry__1_n_0
+    SLICE_X47Y104        CARRY4 (Prop_carry4_CI_O[3])
+                                                      0.313     8.662 r  staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__0/i___1_carry__2/O[3]
+                         net (fo=2, routed)           0.479     9.142    staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__0/i___1_carry__2_n_4
+    SLICE_X49Y104        LUT5 (Prop_lut5_I0_O)        0.306     9.448 r  staged_mac_bd_i/variable_mac_0/inst/i___1_carry__2_i_1/O
+                         net (fo=2, routed)           0.748    10.196    staged_mac_bd_i/variable_mac_0/inst/i___1_carry__2_i_1_n_0
+    SLICE_X45Y105        LUT6 (Prop_lut6_I0_O)        0.124    10.320 r  staged_mac_bd_i/variable_mac_0/inst/i___1_carry__2_i_5__0/O
+                         net (fo=1, routed)           0.000    10.320    staged_mac_bd_i/variable_mac_0/inst/i___1_carry__2_i_5__0_n_0
+    SLICE_X45Y105        CARRY4 (Prop_carry4_S[3]_CO[3])
+                                                      0.401    10.721 r  staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__1/i___1_carry__2/CO[3]
+                         net (fo=1, routed)           0.000    10.721    staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__1/i___1_carry__2_n_0
+    SLICE_X45Y106        CARRY4 (Prop_carry4_CI_O[0])
+                                                      0.222    10.943 r  staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__1/i___1_carry__3/O[0]
+                         net (fo=3, routed)           0.538    11.481    staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__1/i___1_carry__3_n_7
+    SLICE_X40Y106        LUT5 (Prop_lut5_I4_O)        0.299    11.780 r  staged_mac_bd_i/variable_mac_0/inst/i___1_carry__3_i_3__1/O
+                         net (fo=1, routed)           0.472    12.253    staged_mac_bd_i/variable_mac_0/inst/i___1_carry__3_i_3__1_n_0
+    SLICE_X46Y106        CARRY4 (Prop_carry4_DI[1]_O[2])
+                                                      0.547    12.800 r  staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__2/i___1_carry__3/O[2]
+                         net (fo=3, routed)           0.568    13.368    staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__2/i___1_carry__3_n_5
+    SLICE_X47Y109        LUT6 (Prop_lut6_I0_O)        0.301    13.669 r  staged_mac_bd_i/variable_mac_0/inst/i___0_carry__4_i_4/O
+                         net (fo=1, routed)           0.654    14.323    staged_mac_bd_i/variable_mac_0/inst/i___0_carry__4_i_4_n_0
+    SLICE_X44Y107        CARRY4 (Prop_carry4_DI[0]_O[2])
+                                                      0.556    14.879 r  staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__3/i___0_carry__4/O[2]
+                         net (fo=2, routed)           0.648    15.527    staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__3/i___0_carry__4_n_5
+    SLICE_X43Y106        LUT4 (Prop_lut4_I0_O)        0.327    15.854 r  staged_mac_bd_i/variable_mac_0/inst/i___1_carry__3_i_4__3/O
+                         net (fo=2, routed)           0.594    16.448    staged_mac_bd_i/variable_mac_0/inst/i___1_carry__3_i_4__3_n_0
+    SLICE_X43Y107        LUT5 (Prop_lut5_I4_O)        0.332    16.780 r  staged_mac_bd_i/variable_mac_0/inst/i___1_carry__3_i_8__3/O
+                         net (fo=1, routed)           0.000    16.780    staged_mac_bd_i/variable_mac_0/inst/i___1_carry__3_i_8__3_n_0
+    SLICE_X43Y107        CARRY4 (Prop_carry4_S[0]_O[3])
+                                                      0.606    17.386 r  staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__4/i___1_carry__3/O[3]
+                         net (fo=1, routed)           0.567    17.953    staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__4/i___1_carry__3_n_4
+    SLICE_X41Y107        CARRY4 (Prop_carry4_S[3]_CO[3])
+                                                      0.707    18.660 r  staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__5/i___1_carry__4/CO[3]
+                         net (fo=1, routed)           0.000    18.660    staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__5/i___1_carry__4_n_0
+    SLICE_X41Y108        CARRY4 (Prop_carry4_CI_O[1])
+                                                      0.334    18.994 r  staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__5/i___1_carry__5/O[1]
+                         net (fo=3, routed)           0.619    19.613    staged_mac_bd_i/variable_mac_0/inst/PCIN[28]
+    SLICE_X42Y108        LUT4 (Prop_lut4_I1_O)        0.303    19.916 r  staged_mac_bd_i/variable_mac_0/inst/i___1_carry__4_i_5__3/O
+                         net (fo=1, routed)           0.000    19.916    staged_mac_bd_i/variable_mac_0/inst/i___1_carry__4_i_5__3_n_0
+    SLICE_X42Y108        CARRY4 (Prop_carry4_S[3]_CO[3])
+                                                      0.376    20.292 r  staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__6/i___1_carry__4/CO[3]
+                         net (fo=1, routed)           0.000    20.292    staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__6/i___1_carry__4_n_0
+    SLICE_X42Y109        CARRY4 (Prop_carry4_CI_O[2])
+                                                      0.256    20.548 r  staged_mac_bd_i/variable_mac_0/inst/next_acc0_inferred__6/i___1_carry__5/O[2]
+                         net (fo=2, routed)           0.336    20.884    staged_mac_bd_i/variable_mac_0/inst/next_acc0[31]
+    SLICE_X43Y110        FDRE                                         r  staged_mac_bd_i/variable_mac_0/inst/mo_data_reg[31]/D
   -------------------------------------------------------------------    -------------------
 
                          (clock clk_fpga_0 rise edge)
@@ -292,16 +291,16 @@ Slack (VIOLATED) :        -8.215ns  (required time - arrival time)
     PS7_X0Y0             PS7                          0.000    10.000 r  staged_mac_bd_i/processing_system7_0/inst/PS7_i/FCLKCLK[0]
                          net (fo=1, routed)           1.088    11.088    staged_mac_bd_i/processing_system7_0/inst/FCLK_CLK_unbuffered[0]
     BUFGCTRL_X0Y16       BUFG (Prop_bufg_I_O)         0.091    11.179 r  staged_mac_bd_i/processing_system7_0/inst/buffer_fclk_clk_0.FCLK_CLK_0_BUFG/O
-                         net (fo=1555, routed)        1.464    12.643    staged_mac_bd_i/variable_mac_0/inst/ACLK
-    SLICE_X41Y76         FDRE                                         r  staged_mac_bd_i/variable_mac_0/inst/acc_reg[30]/C
-                         clock pessimism              0.229    12.872    
-                         clock uncertainty           -0.154    12.718    
-    SLICE_X41Y76         FDRE (Setup_fdre_C_D)        0.062    12.780    staged_mac_bd_i/variable_mac_0/inst/acc_reg[30]
+                         net (fo=1650, routed)        1.651    12.830    staged_mac_bd_i/variable_mac_0/inst/ACLK
+    SLICE_X43Y110        FDRE                                         r  staged_mac_bd_i/variable_mac_0/inst/mo_data_reg[31]/C
+                         clock pessimism              0.247    13.077    
+                         clock uncertainty           -0.154    12.923    
+    SLICE_X43Y110        FDRE (Setup_fdre_C_D)       -0.217    12.706    staged_mac_bd_i/variable_mac_0/inst/mo_data_reg[31]
   -------------------------------------------------------------------
-                         required time                         12.780    
-                         arrival time                         -20.995    
+                         required time                         12.706    
+                         arrival time                         -20.884    
   -------------------------------------------------------------------
-                         slack                                 -8.215    
+                         slack                                 -8.178    
 
 
 
@@ -309,19 +308,19 @@ Slack (VIOLATED) :        -8.215ns  (required time - arrival time)
 
 Min Delay Paths
 --------------------------------------------------------------------------------------
-Slack (MET) :             0.036ns  (arrival time - required time)
-  Source:                 staged_mac_bd_i/ps7_0_axi_periph/s00_couplers/auto_pc/inst/gen_axilite.gen_b2s_conv.axilite_b2s/SI_REG/aw.aw_pipe/m_payload_i_reg[60]/C
+Slack (MET) :             0.009ns  (arrival time - required time)
+  Source:                 staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_RX_FIFO/gfifo_gen.COMP_AXIS_FG_FIFO/COMP_FIFO/xpm_fifo_base_inst/wrpp1_inst/count_value_i_reg[6]/C
                             (rising edge-triggered cell FDRE clocked by clk_fpga_0  {rise@0.000ns fall@5.000ns period=10.000ns})
-  Destination:            staged_mac_bd_i/ps7_0_axi_periph/s00_couplers/auto_pc/inst/gen_axilite.gen_b2s_conv.axilite_b2s/WR.aw_channel_0/s_awid_r_reg[10]/D
+  Destination:            staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_RX_FIFO/gfifo_gen.COMP_AXIS_FG_FIFO/COMP_FIFO/xpm_fifo_base_inst/gen_pntr_flags_cc.wrp_eq_rdp_pf_cc.gpf_cc_sym.diff_pntr_pf_q_reg[9]/D
                             (rising edge-triggered cell FDRE clocked by clk_fpga_0  {rise@0.000ns fall@5.000ns period=10.000ns})
   Path Group:             clk_fpga_0
   Path Type:              Hold (Min at Fast Process Corner)
   Requirement:            0.000ns  (clk_fpga_0 rise@0.000ns - clk_fpga_0 rise@0.000ns)
-  Data Path Delay:        0.287ns  (logic 0.141ns (49.096%)  route 0.146ns (50.904%))
-  Logic Levels:           0  
-  Clock Path Skew:        0.181ns (DCD - SCD - CPR)
-    Destination Clock Delay (DCD):    1.211ns
-    Source Clock Delay      (SCD):    0.995ns
+  Data Path Delay:        0.491ns  (logic 0.333ns (67.788%)  route 0.158ns (32.212%))
+  Logic Levels:           3  (CARRY4=2 LUT2=1)
+  Clock Path Skew:        0.348ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    1.278ns
+    Source Clock Delay      (SCD):    0.895ns
     Clock Pessimism Removal (CPR):    0.035ns
 
     Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
@@ -331,12 +330,20 @@ Slack (MET) :             0.036ns  (arrival time - required time)
     PS7_X0Y0             PS7                          0.000     0.000 r  staged_mac_bd_i/processing_system7_0/inst/PS7_i/FCLKCLK[0]
                          net (fo=1, routed)           0.310     0.310    staged_mac_bd_i/processing_system7_0/inst/FCLK_CLK_unbuffered[0]
     BUFGCTRL_X0Y16       BUFG (Prop_bufg_I_O)         0.026     0.336 r  staged_mac_bd_i/processing_system7_0/inst/buffer_fclk_clk_0.FCLK_CLK_0_BUFG/O
-                         net (fo=1555, routed)        0.659     0.995    staged_mac_bd_i/ps7_0_axi_periph/s00_couplers/auto_pc/inst/gen_axilite.gen_b2s_conv.axilite_b2s/SI_REG/aw.aw_pipe/aclk
-    SLICE_X28Y100        FDRE                                         r  staged_mac_bd_i/ps7_0_axi_periph/s00_couplers/auto_pc/inst/gen_axilite.gen_b2s_conv.axilite_b2s/SI_REG/aw.aw_pipe/m_payload_i_reg[60]/C
+                         net (fo=1650, routed)        0.559     0.895    staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_RX_FIFO/gfifo_gen.COMP_AXIS_FG_FIFO/COMP_FIFO/xpm_fifo_base_inst/wrpp1_inst/wr_clk
+    SLICE_X33Y99         FDRE                                         r  staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_RX_FIFO/gfifo_gen.COMP_AXIS_FG_FIFO/COMP_FIFO/xpm_fifo_base_inst/wrpp1_inst/count_value_i_reg[6]/C
   -------------------------------------------------------------------    -------------------
-    SLICE_X28Y100        FDRE (Prop_fdre_C_Q)         0.141     1.136 r  staged_mac_bd_i/ps7_0_axi_periph/s00_couplers/auto_pc/inst/gen_axilite.gen_b2s_conv.axilite_b2s/SI_REG/aw.aw_pipe/m_payload_i_reg[60]/Q
-                         net (fo=1, routed)           0.146     1.282    staged_mac_bd_i/ps7_0_axi_periph/s00_couplers/auto_pc/inst/gen_axilite.gen_b2s_conv.axilite_b2s/WR.aw_channel_0/Q[30]
-    SLICE_X29Y99         FDRE                                         r  staged_mac_bd_i/ps7_0_axi_periph/s00_couplers/auto_pc/inst/gen_axilite.gen_b2s_conv.axilite_b2s/WR.aw_channel_0/s_awid_r_reg[10]/D
+    SLICE_X33Y99         FDRE (Prop_fdre_C_Q)         0.141     1.036 r  staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_RX_FIFO/gfifo_gen.COMP_AXIS_FG_FIFO/COMP_FIFO/xpm_fifo_base_inst/wrpp1_inst/count_value_i_reg[6]/Q
+                         net (fo=5, routed)           0.158     1.193    staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_RX_FIFO/gfifo_gen.COMP_AXIS_FG_FIFO/COMP_FIFO/xpm_fifo_base_inst/wrpp1_inst/Q[6]
+    SLICE_X32Y99         LUT2 (Prop_lut2_I0_O)        0.048     1.241 r  staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_RX_FIFO/gfifo_gen.COMP_AXIS_FG_FIFO/COMP_FIFO/xpm_fifo_base_inst/wrpp1_inst/gen_pntr_flags_cc.wrp_eq_rdp_pf_cc.gpf_cc_sym.diff_pntr_pf_q[8]_i_2/O
+                         net (fo=1, routed)           0.000     1.241    staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_RX_FIFO/gfifo_gen.COMP_AXIS_FG_FIFO/COMP_FIFO/xpm_fifo_base_inst/wrpp1_inst/gen_pntr_flags_cc.wrp_eq_rdp_pf_cc.gpf_cc_sym.diff_pntr_pf_q[8]_i_2_n_0
+    SLICE_X32Y99         CARRY4 (Prop_carry4_DI[3]_CO[3])
+                                                      0.091     1.332 r  staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_RX_FIFO/gfifo_gen.COMP_AXIS_FG_FIFO/COMP_FIFO/xpm_fifo_base_inst/wrpp1_inst/gen_pntr_flags_cc.wrp_eq_rdp_pf_cc.gpf_cc_sym.diff_pntr_pf_q_reg[8]_i_1/CO[3]
+                         net (fo=1, routed)           0.001     1.333    staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_RX_FIFO/gfifo_gen.COMP_AXIS_FG_FIFO/COMP_FIFO/xpm_fifo_base_inst/wrpp1_inst/gen_pntr_flags_cc.wrp_eq_rdp_pf_cc.gpf_cc_sym.diff_pntr_pf_q_reg[8]_i_1_n_0
+    SLICE_X32Y100        CARRY4 (Prop_carry4_CI_O[0])
+                                                      0.053     1.386 r  staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_RX_FIFO/gfifo_gen.COMP_AXIS_FG_FIFO/COMP_FIFO/xpm_fifo_base_inst/wrpp1_inst/gen_pntr_flags_cc.wrp_eq_rdp_pf_cc.gpf_cc_sym.diff_pntr_pf_q_reg[11]_i_1/O[0]
+                         net (fo=1, routed)           0.000     1.386    staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_RX_FIFO/gfifo_gen.COMP_AXIS_FG_FIFO/COMP_FIFO/xpm_fifo_base_inst/diff_pntr_pf_q0[9]
+    SLICE_X32Y100        FDRE                                         r  staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_RX_FIFO/gfifo_gen.COMP_AXIS_FG_FIFO/COMP_FIFO/xpm_fifo_base_inst/gen_pntr_flags_cc.wrp_eq_rdp_pf_cc.gpf_cc_sym.diff_pntr_pf_q_reg[9]/D
   -------------------------------------------------------------------    -------------------
 
                          (clock clk_fpga_0 rise edge)
@@ -344,15 +351,15 @@ Slack (MET) :             0.036ns  (arrival time - required time)
     PS7_X0Y0             PS7                          0.000     0.000 r  staged_mac_bd_i/processing_system7_0/inst/PS7_i/FCLKCLK[0]
                          net (fo=1, routed)           0.337     0.337    staged_mac_bd_i/processing_system7_0/inst/FCLK_CLK_unbuffered[0]
     BUFGCTRL_X0Y16       BUFG (Prop_bufg_I_O)         0.029     0.366 r  staged_mac_bd_i/processing_system7_0/inst/buffer_fclk_clk_0.FCLK_CLK_0_BUFG/O
-                         net (fo=1555, routed)        0.845     1.211    staged_mac_bd_i/ps7_0_axi_periph/s00_couplers/auto_pc/inst/gen_axilite.gen_b2s_conv.axilite_b2s/WR.aw_channel_0/aclk
-    SLICE_X29Y99         FDRE                                         r  staged_mac_bd_i/ps7_0_axi_periph/s00_couplers/auto_pc/inst/gen_axilite.gen_b2s_conv.axilite_b2s/WR.aw_channel_0/s_awid_r_reg[10]/C
-                         clock pessimism             -0.035     1.176    
-    SLICE_X29Y99         FDRE (Hold_fdre_C_D)         0.070     1.246    staged_mac_bd_i/ps7_0_axi_periph/s00_couplers/auto_pc/inst/gen_axilite.gen_b2s_conv.axilite_b2s/WR.aw_channel_0/s_awid_r_reg[10]
+                         net (fo=1650, routed)        0.912     1.278    staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_RX_FIFO/gfifo_gen.COMP_AXIS_FG_FIFO/COMP_FIFO/xpm_fifo_base_inst/wr_clk
+    SLICE_X32Y100        FDRE                                         r  staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_RX_FIFO/gfifo_gen.COMP_AXIS_FG_FIFO/COMP_FIFO/xpm_fifo_base_inst/gen_pntr_flags_cc.wrp_eq_rdp_pf_cc.gpf_cc_sym.diff_pntr_pf_q_reg[9]/C
+                         clock pessimism             -0.035     1.243    
+    SLICE_X32Y100        FDRE (Hold_fdre_C_D)         0.134     1.377    staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_RX_FIFO/gfifo_gen.COMP_AXIS_FG_FIFO/COMP_FIFO/xpm_fifo_base_inst/gen_pntr_flags_cc.wrp_eq_rdp_pf_cc.gpf_cc_sym.diff_pntr_pf_q_reg[9]
   -------------------------------------------------------------------
-                         required time                         -1.246    
-                         arrival time                           1.282    
+                         required time                         -1.377    
+                         arrival time                           1.386    
   -------------------------------------------------------------------
-                         slack                                  0.036    
+                         slack                                  0.009    
 
 
 
@@ -366,9 +373,9 @@ Period(ns):         10.000
 Sources:            { staged_mac_bd_i/processing_system7_0/inst/PS7_i/FCLKCLK[0] }
 
 Check Type        Corner  Lib Pin             Reference Pin  Required(ns)  Actual(ns)  Slack(ns)  Location      Pin
-Min Period        n/a     RAMB18E1/CLKARDCLK  n/a            2.576         10.000      7.424      RAMB18_X2Y26  staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/gtxd.COMP_TXD_FIFO/gfifo_gen.COMP_AXIS_FG_FIFO/COMP_FIFO/xpm_fifo_base_inst/gen_sdpram.xpm_memory_base_inst/gen_wr_a.gen_word_narrow.mem_reg_3/CLKARDCLK
-Low Pulse Width   Slow    RAMD64E/CLK         n/a            1.250         5.000       3.750      SLICE_X46Y82  staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_rx_len_fifo/xpm_fifo_base_inst/gen_sdpram.xpm_memory_base_inst/gen_wr_a.gen_word_narrow.mem_reg_192_255_12_14/RAMA/CLK
-High Pulse Width  Slow    RAMD64E/CLK         n/a            1.250         5.000       3.750      SLICE_X38Y84  staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_rx_len_fifo/xpm_fifo_base_inst/gen_sdpram.xpm_memory_base_inst/gen_wr_a.gen_word_narrow.mem_reg_128_191_6_8/RAMB/CLK
+Min Period        n/a     RAMB18E1/CLKARDCLK  n/a            2.576         10.000      7.424      RAMB18_X2Y32  staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/gtxd.COMP_TXD_FIFO/gfifo_gen.COMP_AXIS_FG_FIFO/COMP_FIFO/xpm_fifo_base_inst/gen_sdpram.xpm_memory_base_inst/gen_wr_a.gen_word_narrow.mem_reg_3/CLKARDCLK
+Low Pulse Width   Fast    RAMD64E/CLK         n/a            1.250         5.000       3.750      SLICE_X42Y99  staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_rx_len_fifo/xpm_fifo_base_inst/gen_sdpram.xpm_memory_base_inst/gen_wr_a.gen_word_narrow.mem_reg_192_255_12_14/RAMA/CLK
+High Pulse Width  Slow    RAMD64E/CLK         n/a            1.250         5.000       3.750      SLICE_X32Y94  staged_mac_bd_i/axi_fifo_mm_s_0/U0/COMP_IPIC2AXI_S/grxd.COMP_rx_len_fifo/xpm_fifo_base_inst/gen_sdpram.xpm_memory_base_inst/gen_wr_a.gen_word_narrow.mem_reg_384_447_15_17/RAMA/CLK
 
 
 

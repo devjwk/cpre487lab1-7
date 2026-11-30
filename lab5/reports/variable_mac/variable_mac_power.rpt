@@ -1,7 +1,7 @@
 Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
 -----------------------------------------------------------------------------------------------------------------------
 | Tool Version     : Vivado v.2020.1 (lin64) Build 2902540 Wed May 27 19:54:35 MDT 2020
-| Date             : Mon Nov 30 17:28:16 2026
+| Date             : Mon Nov 30 17:30:36 2026
 | Host             : linuxvdi-f26-20.ece.iastate.edu running 64-bit unknown
 | Command          : report_power -file /home/jwk0425/cpre487/lab5/reports/variable_mac/variable_mac_power.rpt
 | Design           : staged_mac_bd_wrapper
@@ -53,15 +53,15 @@ Table of Contents
 | On-Chip                  | Power (W) | Used     | Available | Utilization (%) |
 +--------------------------+-----------+----------+-----------+-----------------+
 | Clocks                   |     0.006 |        3 |       --- |             --- |
-| Slice Logic              |     0.005 |     3563 |       --- |             --- |
-|   LUT as Logic           |     0.004 |     1275 |     53200 |            2.40 |
+| Slice Logic              |     0.005 |     3675 |       --- |             --- |
+|   LUT as Logic           |     0.003 |     1294 |     53200 |            2.43 |
 |   CARRY4                 |    <0.001 |      165 |     13300 |            1.24 |
 |   LUT as Distributed RAM |    <0.001 |      256 |     17400 |            1.47 |
-|   Register               |    <0.001 |     1225 |    106400 |            1.15 |
+|   Register               |    <0.001 |     1320 |    106400 |            1.24 |
 |   F7/F8 Muxes            |    <0.001 |       23 |     53200 |            0.04 |
 |   LUT as Shift Register  |    <0.001 |       61 |     17400 |            0.35 |
 |   Others                 |     0.000 |      244 |       --- |             --- |
-| Signals                  |     0.005 |     2517 |       --- |             --- |
+| Signals                  |     0.006 |     2620 |       --- |             --- |
 | Block RAM                |     0.002 |      3.5 |       140 |            2.50 |
 | PS7                      |     1.529 |        1 |       --- |             --- |
 | Static Power             |     0.142 |          |           |                 |
@@ -75,7 +75,7 @@ Table of Contents
 +-----------+-------------+-----------+-------------+------------+-------------+-------------+------------+
 | Source    | Voltage (V) | Total (A) | Dynamic (A) | Static (A) | Powerup (A) | Budget (A)  | Margin (A) |
 +-----------+-------------+-----------+-------------+------------+-------------+-------------+------------+
-| Vccint    |       1.000 |     0.033 |       0.018 |      0.015 |       NA    | Unspecified | NA         |
+| Vccint    |       1.000 |     0.034 |       0.019 |      0.015 |       NA    | Unspecified | NA         |
 | Vccaux    |       1.800 |     0.015 |       0.000 |      0.015 |       NA    | Unspecified | NA         |
 | Vcco33    |       3.300 |     0.000 |       0.000 |      0.000 |       NA    | Unspecified | NA         |
 | Vcco25    |       2.500 |     0.000 |       0.000 |      0.000 |       NA    | Unspecified | NA         |
