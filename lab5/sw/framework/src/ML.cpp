@@ -796,8 +796,8 @@ void runTests() {
 
 #ifdef VARIABLE_MAC
     #ifdef ZEDBOARD
-    const int chosenBits[8] = {8, 4, 4, 4, 4, 4, 8, 8};
-    testMixedPrecisionModel(chosenBits, "MIX_8_44444_88");
+    const int chosenBits[8] = {8, 8, 8, 4, 4, 4, 8, 8};
+    testMixedPrecisionModel(chosenBits, "MIX_888_444_88");
     #else
     const int cfg1[8] = {8, 8, 4, 4, 4, 4, 8, 8};
     const int cfg2[8] = {8, 4, 4, 4, 4, 4, 8, 8};
