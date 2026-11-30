@@ -23,12 +23,38 @@ architecture behavior of tb_variable_mac is
 
     constant CLK_PERIOD : time := 10 ns;
 
-    function pack_word(mode : std_logic_vector(1 downto 0); w : integer; a : integer) return std_logic_vector is
+    function pack_8bit(w, a : integer) return std_logic_vector is
         variable res : std_logic_vector(31 downto 0) := (others => '0');
     begin
-        res(17 downto 16) := mode;
+        res(17 downto 16) := "10";
         res(15 downto 8)  := std_logic_vector(to_signed(w, 8));
         res(7 downto 0)   := std_logic_vector(to_signed(a, 8));
+        return res;
+    end function;
+
+    function pack_4bit(w1, a1, w0, a0 : integer) return std_logic_vector is
+        variable res : std_logic_vector(31 downto 0) := (others => '0');
+    begin
+        res(17 downto 16) := "01";
+        res(15 downto 12) := std_logic_vector(to_signed(w1, 4));
+        res(11 downto 8)  := std_logic_vector(to_signed(a1, 4));
+        res(7 downto 4)   := std_logic_vector(to_signed(w0, 4));
+        res(3 downto 0)   := std_logic_vector(to_signed(a0, 4));
+        return res;
+    end function;
+
+    function pack_2bit(w3, a3, w2, a2, w1, a1, w0, a0 : integer) return std_logic_vector is
+        variable res : std_logic_vector(31 downto 0) := (others => '0');
+    begin
+        res(17 downto 16) := "00";
+        res(15 downto 14) := std_logic_vector(to_signed(w3, 2));
+        res(13 downto 12) := std_logic_vector(to_signed(a3, 2));
+        res(11 downto 10) := std_logic_vector(to_signed(w2, 2));
+        res(9 downto 8)   := std_logic_vector(to_signed(a2, 2));
+        res(7 downto 6)   := std_logic_vector(to_signed(w1, 2));
+        res(5 downto 4)   := std_logic_vector(to_signed(a1, 2));
+        res(3 downto 2)   := std_logic_vector(to_signed(w0, 2));
+        res(1 downto 0)   := std_logic_vector(to_signed(a0, 2));
         return res;
     end function;
 begin
@@ -83,31 +109,28 @@ begin
         ARESETN <= '1';
         wait until rising_edge(ACLK);
 
-        -- T1: 8-bit (-128) * (-128) = 16384
-        send_beat(pack_word("10", -128, -128), '1');
+        -- T1: 8-bit (-128)*(-128) = 16384
+        send_beat(pack_8bit(-128, -128), '1');
         expect_out(16384, "8-bit min*min");
 
         -- T2: 8-bit multi-beat: (-2)*3 + 127*127 = 16123
-        send_beat(pack_word("10", -2, 3), '0');
-        send_beat(pack_word("10", 127, 127), '1');
+        send_beat(pack_8bit(-2, 3), '0');
+        send_beat(pack_8bit(127, 127), '1');
         expect_out(16123, "8-bit accumulate");
 
-        -- T3: Runtime switch to 4-bit: (-8)*(-8) + 7*(-3) = 64 - 21 = 43
-        send_beat(pack_word("01", -8, -8), '0');
-        send_beat(pack_word("01", 7, -3), '1');
-        expect_out(43, "4-bit accumulate");
+        -- T3: Runtime switch to 4-bit (2 parallel MACs in 1 beat): (-8)*(-8) + 7*(-3) = 43
+        send_beat(pack_4bit(7, -3, -8, -8), '1');
+        expect_out(43, "4-bit 2x parallel");
 
-        -- T4: Runtime switch to 2-bit: (-2)*(-2) + (-2)*(1) + (1)*(1) = 4 - 2 + 1 = 3
-        send_beat(pack_word("00", -2, -2), '0');
-        send_beat(pack_word("00", -2, 1), '0');
-        send_beat(pack_word("00", 1, 1), '1');
-        expect_out(3, "2-bit accumulate");
+        -- T4: Runtime switch to 2-bit (4 parallel MACs in 1 beat): (-2)*(-2) + (-2)*1 + 1*1 + (-1)*(-2) = 5
+        send_beat(pack_2bit(-1, -2, 1, 1, -2, 1, -2, -2), '1');
+        expect_out(5, "2-bit 4x parallel");
 
         -- T5: Runtime switch back to 8-bit: 2 * 3 = 6 (Team 06)
-        send_beat(pack_word("10", 2, 3), '1');
+        send_beat(pack_8bit(2, 3), '1');
         expect_out(6, "8-bit team06");
 
-        report "ALL VARIABLE_MAC TESTS PASSED!";
+        report "ALL SPATIAL VARIABLE_MAC TESTS PASSED!";
         wait;
     end process;
 end architecture behavior;

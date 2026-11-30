@@ -1,13 +1,18 @@
 -------------------------------------------------------------------------
 -- variable_mac.vhd
--- Bit-Serial Variable-Precision AXI-Stream MAC Unit (EPDNN 7.4, p. 160)
--- Supports runtime-selectable 2-bit, 4-bit, and 8-bit signed MAC using
--- a single shared bit-serial shift-add/sub datapath (no multiplier muxing).
+-- Spatial Accumulation Variable-Precision AXI-Stream MAC (EPDNN 7.4, p. 160)
+-- Reuses a 4x4 array of 16 identical 2-bit x 2-bit sub-multipliers in 1 cycle:
+--   mode = "10" (8-bit): 1 MAC/cycle  (all 16 sub-multipliers combined via shifts)
+--   mode = "01" (4-bit): 2 MACs/cycle (two 2x2 sub-arrays in parallel)
+--   mode = "00" (2-bit): 4 MACs/cycle (four diagonal 2x2 sub-multipliers in parallel)
 --
 -- Input word format on 32-bit SD_AXIS_TDATA:
---   bits [17:16] : mode  ("00" = 2-bit, "01" = 4-bit, "10" = 8-bit)
---   bits [15:8]  : weight (signed, LSB-aligned to selected bit-width)
---   bits [7:0]   : activation (signed, LSB-aligned to selected bit-width)
+--   bits [17:16] : mode  ("00" = 4x 2-bit, "01" = 2x 4-bit, "10" = 1x 8-bit)
+--   bits [15:0]  : packed signed (w, a) pairs:
+--     8-bit: w=[15:8], a=[7:0]
+--     4-bit: pair1=(w=[15:12], a=[11:8]), pair0=(w=[7:4], a=[3:0])
+--     2-bit: pair3=(w=[15:14], a=[13:12]), pair2=(w=[11:10], a=[9:8]),
+--            pair1=(w=[7:6], a=[5:4]),     pair0=(w=[3:2], a=[1:0])
 -------------------------------------------------------------------------
 
 library IEEE;
@@ -41,16 +46,28 @@ attribute SIGIS of ACLK : signal is "Clk";
 end variable_mac;
 
 architecture behavioral of variable_mac is
-    type STATE_TYPE is (WAIT_FOR_VALUES, COMPUTE, SEND_RESULT);
-    signal state      : STATE_TYPE := WAIT_FOR_VALUES;
+    type STATE_TYPE is (WAIT_FOR_VALUES, SEND_RESULT);
+    signal state   : STATE_TYPE := WAIT_FOR_VALUES;
+    signal acc     : signed(31 downto 0) := (others => '0');
+    signal tid_reg : std_logic_vector(7 downto 0) := (others => '0');
 
-    signal acc        : signed(31 downto 0) := (others => '0');
-    signal tid_reg    : std_logic_vector(7 downto 0) := (others => '0');
-    signal w_reg      : signed(7 downto 0) := (others => '0');
-    signal a_reg      : std_logic_vector(7 downto 0) := (others => '0');
-    signal last_reg   : std_logic := '0';
-    signal bit_idx    : unsigned(2 downto 0) := (others => '0');
-    signal max_idx    : unsigned(2 downto 0) := (others => '0'); -- 1 (2b), 3 (4b), 7 (8b)
+    -- 4x4 grid of 2-bit sub-multiplier inputs (extended to 3-bit signed: MSB chunk signed, lower unsigned)
+    type chunk_grid_t is array (0 to 3, 0 to 3) of signed(2 downto 0);
+    type prod_grid_t  is array (0 to 3, 0 to 3) of signed(5 downto 0);
+
+    signal w_in        : chunk_grid_t;
+    signal a_in        : chunk_grid_t;
+    signal sub_prod    : prod_grid_t;
+    signal spatial_sum : signed(31 downto 0);
+
+    function ext2(bits : std_logic_vector(1 downto 0); is_signed : std_logic) return signed is
+    begin
+        if is_signed = '1' then
+            return signed(bits(1) & bits);
+        else
+            return signed('0' & bits);
+        end if;
+    end function;
 begin
 
     SD_AXIS_TREADY <= '1' when state = WAIT_FOR_VALUES else '0';
@@ -59,74 +76,126 @@ begin
     MO_AXIS_TDATA  <= std_logic_vector(acc);
     MO_AXIS_TID    <= tid_reg;
 
-    process (ACLK) is
+    -- 1. Route 2-bit chunks to the 16 shared 2-bit x 2-bit sub-multipliers based on runtime mode
+    process (SD_AXIS_TDATA)
         variable mode_bits : std_logic_vector(1 downto 0);
-        variable shifted_w : signed(31 downto 0);
+        variable w8, a8    : std_logic_vector(7 downto 0);
+    begin
+        mode_bits := SD_AXIS_TDATA(17 downto 16);
+        w8        := SD_AXIS_TDATA(15 downto 8);
+        a8        := SD_AXIS_TDATA(7 downto 0);
+
+        -- Default all sub-multiplier inputs to 0
+        for i in 0 to 3 loop
+            for j in 0 to 3 loop
+                w_in(i, j) <= (others => '0');
+                a_in(i, j) <= (others => '0');
+            end loop;
+        end loop;
+
+        case mode_bits is
+            when "00" => -- 4 parallel 2-bit x 2-bit MACs on diagonal sub-multipliers (0,0)..(3,3)
+                w_in(0, 0) <= ext2(SD_AXIS_TDATA(3 downto 2),   '1');
+                a_in(0, 0) <= ext2(SD_AXIS_TDATA(1 downto 0),   '1');
+                w_in(1, 1) <= ext2(SD_AXIS_TDATA(7 downto 6),   '1');
+                a_in(1, 1) <= ext2(SD_AXIS_TDATA(5 downto 4),   '1');
+                w_in(2, 2) <= ext2(SD_AXIS_TDATA(11 downto 10), '1');
+                a_in(2, 2) <= ext2(SD_AXIS_TDATA(9 downto 8),   '1');
+                w_in(3, 3) <= ext2(SD_AXIS_TDATA(15 downto 14), '1');
+                a_in(3, 3) <= ext2(SD_AXIS_TDATA(13 downto 12), '1');
+
+            when "01" => -- 2 parallel 4-bit x 4-bit MACs: (0..1, 0..1) for pair0, (2..3, 2..3) for pair1
+                for i in 0 to 1 loop
+                    for j in 0 to 1 loop
+                        -- pair0: w=[7:4], a=[3:0]
+                        if i = 1 then w_in(i, j) <= ext2(SD_AXIS_TDATA(7 downto 6), '1');
+                        else          w_in(i, j) <= ext2(SD_AXIS_TDATA(5 downto 4), '0'); end if;
+                        if j = 1 then a_in(i, j) <= ext2(SD_AXIS_TDATA(3 downto 2), '1');
+                        else          a_in(i, j) <= ext2(SD_AXIS_TDATA(1 downto 0), '0'); end if;
+
+                        -- pair1: w=[15:12], a=[11:8]
+                        if i = 1 then w_in(i + 2, j + 2) <= ext2(SD_AXIS_TDATA(15 downto 14), '1');
+                        else          w_in(i + 2, j + 2) <= ext2(SD_AXIS_TDATA(13 downto 12), '0'); end if;
+                        if j = 1 then a_in(i + 2, j + 2) <= ext2(SD_AXIS_TDATA(11 downto 10), '1');
+                        else          a_in(i + 2, j + 2) <= ext2(SD_AXIS_TDATA(9 downto 8),   '0'); end if;
+                    end loop;
+                end loop;
+
+            when others => -- "10": 1 8-bit x 8-bit MAC using all 16 sub-multipliers
+                for i in 0 to 3 loop
+                    for j in 0 to 3 loop
+                        if i = 3 then w_in(i, j) <= ext2(w8(7 downto 6), '1');
+                        else          w_in(i, j) <= ext2(w8(2*i + 1 downto 2*i), '0'); end if;
+                        if j = 3 then a_in(i, j) <= ext2(a8(7 downto 6), '1');
+                        else          a_in(i, j) <= ext2(a8(2*j + 1 downto 2*j), '0'); end if;
+                    end loop;
+                end loop;
+        end case;
+    end process;
+
+    -- 2. Shared 4x4 array of 16 2-bit x 2-bit sub-multipliers
+    gen_i : for i in 0 to 3 generate
+        gen_j : for j in 0 to 3 generate
+            sub_prod(i, j) <= w_in(i, j) * a_in(i, j);
+        end generate;
+    end generate;
+
+    -- 3. Spatial shift-and-add reduction tree
+    process (sub_prod, SD_AXIS_TDATA)
+        variable mode_bits : std_logic_vector(1 downto 0);
+        variable total     : signed(31 downto 0);
+    begin
+        mode_bits := SD_AXIS_TDATA(17 downto 16);
+        total     := (others => '0');
+
+        case mode_bits is
+            when "00" => -- 4x 2-bit: no shift needed
+                total := resize(sub_prod(0, 0), 32)
+                       + resize(sub_prod(1, 1), 32)
+                       + resize(sub_prod(2, 2), 32)
+                       + resize(sub_prod(3, 3), 32);
+
+            when "01" => -- 2x 4-bit: shift by 2*(i+j) within each 2x2 group
+                for i in 0 to 1 loop
+                    for j in 0 to 1 loop
+                        total := total
+                               + shift_left(resize(sub_prod(i, j), 32), 2 * (i + j))
+                               + shift_left(resize(sub_prod(i + 2, j + 2), 32), 2 * (i + j));
+                    end loop;
+                end loop;
+
+            when others => -- 1x 8-bit: shift by 2*(i+j) across full 4x4 grid
+                for i in 0 to 3 loop
+                    for j in 0 to 3 loop
+                        total := total + shift_left(resize(sub_prod(i, j), 32), 2 * (i + j));
+                    end loop;
+                end loop;
+        end case;
+
+        spatial_sum <= total;
+    end process;
+
+    -- 4. 2-state AXI-Stream FSM (same structure as staged_mac)
+    process (ACLK) is
     begin
         if rising_edge(ACLK) then
             if ARESETN = '0' then
-                state    <= WAIT_FOR_VALUES;
-                acc      <= (others => '0');
-                tid_reg  <= (others => '0');
-                w_reg    <= (others => '0');
-                a_reg    <= (others => '0');
-                last_reg <= '0';
-                bit_idx  <= (others => '0');
-                max_idx  <= (others => '0');
+                state   <= WAIT_FOR_VALUES;
+                acc     <= (others => '0');
+                tid_reg <= (others => '0');
             else
                 case state is
                     when WAIT_FOR_VALUES =>
                         if SD_AXIS_TVALID = '1' then
-                            tid_reg  <= SD_AXIS_TID;
-                            last_reg <= SD_AXIS_TLAST;
-
+                            tid_reg <= SD_AXIS_TID;
                             if SD_AXIS_TUSER = '1' then
-                                -- Load signed 16-bit initial bias
                                 acc <= resize(signed(SD_AXIS_TDATA(15 downto 0)), 32);
-                                if SD_AXIS_TLAST = '1' then
-                                    state <= SEND_RESULT;
-                                end if;
                             else
-                                mode_bits := SD_AXIS_TDATA(17 downto 16);
-                                case mode_bits is
-                                    when "00" => -- 2-bit signed
-                                        w_reg   <= resize(signed(SD_AXIS_TDATA(9 downto 8)), 8);
-                                        a_reg   <= "000000" & SD_AXIS_TDATA(1 downto 0);
-                                        max_idx <= to_unsigned(1, 3);
-                                    when "01" => -- 4-bit signed
-                                        w_reg   <= resize(signed(SD_AXIS_TDATA(11 downto 8)), 8);
-                                        a_reg   <= "0000" & SD_AXIS_TDATA(3 downto 0);
-                                        max_idx <= to_unsigned(3, 3);
-                                    when others => -- "10" = 8-bit signed
-                                        w_reg   <= signed(SD_AXIS_TDATA(15 downto 8));
-                                        a_reg   <= SD_AXIS_TDATA(7 downto 0);
-                                        max_idx <= to_unsigned(7, 3);
-                                end case;
-                                bit_idx <= (others => '0');
-                                state   <= COMPUTE;
+                                acc <= acc + spatial_sum;
                             end if;
-                        end if;
-
-                    when COMPUTE =>
-                        -- Bit-serial two's complement MAC:
-                        -- Add (w << bit_idx) for bits 0..max_idx-1, subtract for sign bit (max_idx)
-                        shifted_w := shift_left(resize(w_reg, 32), to_integer(bit_idx));
-                        if a_reg(to_integer(bit_idx)) = '1' then
-                            if bit_idx = max_idx then
-                                acc <= acc - shifted_w;
-                            else
-                                acc <= acc + shifted_w;
-                            end if;
-                        end if;
-
-                        if bit_idx = max_idx then
-                            if last_reg = '1' then
+                            if SD_AXIS_TLAST = '1' then
                                 state <= SEND_RESULT;
-                            else
-                                state <= WAIT_FOR_VALUES;
                             end if;
-                        else
-                            bit_idx <= bit_idx + 1;
                         end if;
 
                     when SEND_RESULT =>
