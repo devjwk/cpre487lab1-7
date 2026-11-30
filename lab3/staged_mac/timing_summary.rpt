@@ -1,13 +1,13 @@
 Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
-------------------------------------------------------------------------------------------------------------------------------------------------------
+------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2020.1 (lin64) Build 2902540 Wed May 27 19:54:35 MDT 2020
-| Date         : Fri Nov 13 06:01:49 2026
-| Host         : co1313-06.ece.iastate.edu running 64-bit unknown
-| Command      : report_timing_summary -report_unconstrained -max_paths 10 -file /home/jwk0425/cpre487/cpre487-587-lab3/staged_mac/timing_summary.rpt
+| Date         : Sun Nov 29 19:13:46 2026
+| Host         : linuxvdi-f26-42.ece.iastate.edu running 64-bit unknown
+| Command      : report_timing_summary -file ../timing_summary.rpt
 | Design       : staged_mac
 | Device       : 7z020-clg484
 | Speed File   : -1  PRODUCTION 1.12 2019-11-22
-------------------------------------------------------------------------------------------------------------------------------------------------------
+------------------------------------------------------------------------------------
 
 Timing Summary Report
 
@@ -39,10 +39,10 @@ check_timing report
 
 Table of Contents
 -----------------
-1. checking no_clock (41)
+1. checking no_clock (0)
 2. checking constant_clock (0)
 3. checking pulse_width_clock (0)
-4. checking unconstrained_internal_endpoints (121)
+4. checking unconstrained_internal_endpoints (0)
 5. checking no_input_delay (29)
 6. checking no_output_delay (43)
 7. checking multiple_clock (0)
@@ -52,9 +52,9 @@ Table of Contents
 11. checking partial_output_delay (0)
 12. checking latch_loops (0)
 
-1. checking no_clock (41)
--------------------------
- There are 41 register/latch pins with no clock driven by root clock pin: ACLK (HIGH)
+1. checking no_clock (0)
+------------------------
+ There are 0 register/latch pins with no clock.
 
 
 2. checking constant_clock (0)
@@ -67,9 +67,9 @@ Table of Contents
  There are 0 register/latch pins which need pulse_width check
 
 
-4. checking unconstrained_internal_endpoints (121)
---------------------------------------------------
- There are 121 pins that are not constrained for maximum delay. (HIGH)
+4. checking unconstrained_internal_endpoints (0)
+------------------------------------------------
+ There are 0 pins that are not constrained for maximum delay.
 
  There are 0 pins that are not constrained for maximum delay due to constant clock.
 
@@ -128,16 +128,20 @@ Table of Contents
 
     WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
     -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
-        inf        0.000                      0                  164          inf        0.000                      0                  164           NA           NA                      NA                    NA  
+      0.898        0.000                      0                   73        0.292        0.000                      0                   73       -0.450      -18.450                      41                    42  
 
 
-There are no user specified timing constraints.
+Timing constraints are not met.
 
 
 ------------------------------------------------------------------------------------------------
 | Clock Summary
 | -------------
 ------------------------------------------------------------------------------------------------
+
+Clock  Waveform(ns)         Period(ns)      Frequency(MHz)
+-----  ------------         ----------      --------------
+main   {0.000 0.050}        5.000           200.000         
 
 
 ------------------------------------------------------------------------------------------------
@@ -147,6 +151,7 @@ There are no user specified timing constraints.
 
 Clock             WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
 -----             -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
+main                0.898        0.000                      0                   73        0.292        0.000                      0                   73       -0.450      -18.450                      41                    42  
 
 
 ------------------------------------------------------------------------------------------------
@@ -168,561 +173,77 @@ Path Group    From Clock    To Clock          WNS(ns)      TNS(ns)  TNS Failing 
 
 
 ------------------------------------------------------------------------------------------------
-| User Ignored Path Table
-| -----------------------
-------------------------------------------------------------------------------------------------
-
-Path Group    From Clock    To Clock    
-----------    ----------    --------    
-
-
-------------------------------------------------------------------------------------------------
-| Unconstrained Path Table
-| ------------------------
-------------------------------------------------------------------------------------------------
-
-Path Group    From Clock    To Clock    
-----------    ----------    --------    
-(none)                                    
-
-
-------------------------------------------------------------------------------------------------
 | Timing Details
 | --------------
 ------------------------------------------------------------------------------------------------
 
 
---------------------------------------------------------------------------------------
-Path Group:  (none)
-From Clock:  
-  To Clock:  
+---------------------------------------------------------------------------------------------------
+From Clock:  main
+  To Clock:  main
 
-Max Delay           164 Endpoints
-Min Delay           164 Endpoints
---------------------------------------------------------------------------------------
+Setup :            0  Failing Endpoints,  Worst Slack        0.898ns,  Total Violation        0.000ns
+Hold  :            0  Failing Endpoints,  Worst Slack        0.292ns,  Total Violation        0.000ns
+PW    :           41  Failing Endpoints,  Worst Slack       -0.450ns,  Total Violation      -18.450ns
+---------------------------------------------------------------------------------------------------
 
 
 Max Delay Paths
 --------------------------------------------------------------------------------------
-Slack:                    inf
-  Source:                 SD_AXIS_TDATA[11]
-                            (input port)
-  Destination:            acc_reg[31]/D
-  Path Group:             (none)
-  Path Type:              Max at Slow Process Corner
-  Data Path Delay:        8.450ns  (logic 4.932ns (58.371%)  route 3.518ns (41.629%))
-  Logic Levels:           15  (CARRY4=9 IBUF=1 LUT2=2 LUT3=1 LUT4=1 LUT6=1)
+Slack (MET) :             0.898ns  (required time - arrival time)
+  Source:                 state_reg/C
+                            (rising edge-triggered cell FDRE clocked by main  {rise@0.000ns fall@0.050ns period=5.000ns})
+  Destination:            acc_reg[5]/D
+                            (rising edge-triggered cell FDRE clocked by main  {rise@0.000ns fall@0.050ns period=5.000ns})
+  Path Group:             main
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            5.000ns  (main rise@5.000ns - main rise@0.000ns)
+  Data Path Delay:        3.712ns  (logic 0.672ns (18.101%)  route 3.040ns (81.899%))
+  Logic Levels:           1  (LUT4=1)
+  Clock Path Skew:        -0.070ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    4.599ns = ( 9.599 - 5.000 ) 
+    Source Clock Delay      (SCD):    5.126ns
+    Clock Pessimism Removal (CPR):    0.457ns
+  Clock Uncertainty:      0.035ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE
+    Total System Jitter     (TSJ):    0.071ns
+    Total Input Jitter      (TIJ):    0.000ns
+    Discrete Jitter          (DJ):    0.000ns
+    Phase Error              (PE):    0.000ns
 
     Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
   -------------------------------------------------------------------    -------------------
-                                                      0.000     0.000 f  SD_AXIS_TDATA[11] (IN)
-                         net (fo=0)                   0.000     0.000    SD_AXIS_TDATA[11]
-                         IBUF (Prop_ibuf_I_O)         0.921     0.921 f  SD_AXIS_TDATA_IBUF[11]_inst/O
-                         net (fo=20, unplaced)        0.800     1.721    SD_AXIS_TDATA_IBUF[11]
-                         LUT2 (Prop_lut2_I0_O)        0.150     1.871 r  acc[3]_i_15/O
-                         net (fo=1, unplaced)         0.449     2.320    acc[3]_i_15_n_0
-                         LUT6 (Prop_lut6_I1_O)        0.124     2.444 r  acc[3]_i_11/O
-                         net (fo=1, unplaced)         0.000     2.444    acc[3]_i_11_n_0
-                         CARRY4 (Prop_carry4_S[3]_CO[3])
-                                                      0.376     2.820 r  acc_reg[3]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.009     2.829    acc_reg[3]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     3.160 r  acc_reg[11]_i_16/O[3]
-                         net (fo=2, unplaced)         0.629     3.789    acc_reg[11]_i_16_n_4
-                         LUT3 (Prop_lut3_I2_O)        0.299     4.088 r  acc[11]_i_10/O
-                         net (fo=2, unplaced)         0.395     4.483    acc[11]_i_10_n_0
-                         CARRY4 (Prop_carry4_DI[1]_CO[3])
-                                                      0.724     5.207 r  acc_reg[11]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.000     5.207    acc_reg[11]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     5.538 r  acc_reg[15]_i_8/O[3]
-                         net (fo=1, unplaced)         0.618     6.156    ARG[14]
-                         LUT2 (Prop_lut2_I1_O)        0.307     6.463 r  acc[15]_i_5/O
-                         net (fo=1, unplaced)         0.000     6.463    acc[15]_i_5_n_0
-                         CARRY4 (Prop_carry4_S[2]_CO[3])
-                                                      0.380     6.843 r  acc_reg[15]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     6.843    acc_reg[15]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     6.960 r  acc_reg[19]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     6.960    acc_reg[19]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     7.077 r  acc_reg[23]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     7.077    acc_reg[23]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     7.194 r  acc_reg[27]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     7.194    acc_reg[27]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     7.525 r  acc_reg[31]_i_4/O[3]
-                         net (fo=1, unplaced)         0.618     8.143    acc0[31]
-                         LUT4 (Prop_lut4_I0_O)        0.307     8.450 r  acc[31]_i_3/O
-                         net (fo=1, unplaced)         0.000     8.450    acc[31]_i_3_n_0
-                         FDRE                                         r  acc_reg[31]/D
+                         (clock main rise edge)       0.000     0.000 r  
+    K19                                               0.000     0.000 r  ACLK (IN)
+                         net (fo=0)                   0.000     0.000    ACLK
+    K19                  IBUF (Prop_ibuf_I_O)         0.938     0.938 r  ACLK_IBUF_inst/O
+                         net (fo=1, routed)           2.205     3.143    ACLK_IBUF
+    BUFGCTRL_X0Y16       BUFG (Prop_bufg_I_O)         0.101     3.244 r  ACLK_IBUF_BUFG_inst/O
+                         net (fo=41, routed)          1.882     5.126    ACLK_IBUF_BUFG
+    SLICE_X112Y43        FDRE                                         r  state_reg/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X112Y43        FDRE (Prop_fdre_C_Q)         0.518     5.644 f  state_reg/Q
+                         net (fo=38, routed)          2.565     8.209    MO_AXIS_TLAST_OBUF
+    SLICE_X111Y13        LUT4 (Prop_lut4_I3_O)        0.154     8.363 r  acc[5]_i_1/O
+                         net (fo=1, routed)           0.475     8.838    acc[5]_i_1_n_0
+    SLICE_X111Y14        FDRE                                         r  acc_reg[5]/D
   -------------------------------------------------------------------    -------------------
 
-Slack:                    inf
-  Source:                 SD_AXIS_TDATA[11]
-                            (input port)
-  Destination:            acc_reg[27]/D
-  Path Group:             (none)
-  Path Type:              Max at Slow Process Corner
-  Data Path Delay:        8.333ns  (logic 4.815ns (57.786%)  route 3.518ns (42.214%))
-  Logic Levels:           14  (CARRY4=8 IBUF=1 LUT2=2 LUT3=1 LUT4=1 LUT6=1)
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                                                      0.000     0.000 f  SD_AXIS_TDATA[11] (IN)
-                         net (fo=0)                   0.000     0.000    SD_AXIS_TDATA[11]
-                         IBUF (Prop_ibuf_I_O)         0.921     0.921 f  SD_AXIS_TDATA_IBUF[11]_inst/O
-                         net (fo=20, unplaced)        0.800     1.721    SD_AXIS_TDATA_IBUF[11]
-                         LUT2 (Prop_lut2_I0_O)        0.150     1.871 r  acc[3]_i_15/O
-                         net (fo=1, unplaced)         0.449     2.320    acc[3]_i_15_n_0
-                         LUT6 (Prop_lut6_I1_O)        0.124     2.444 r  acc[3]_i_11/O
-                         net (fo=1, unplaced)         0.000     2.444    acc[3]_i_11_n_0
-                         CARRY4 (Prop_carry4_S[3]_CO[3])
-                                                      0.376     2.820 r  acc_reg[3]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.009     2.829    acc_reg[3]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     3.160 r  acc_reg[11]_i_16/O[3]
-                         net (fo=2, unplaced)         0.629     3.789    acc_reg[11]_i_16_n_4
-                         LUT3 (Prop_lut3_I2_O)        0.299     4.088 r  acc[11]_i_10/O
-                         net (fo=2, unplaced)         0.395     4.483    acc[11]_i_10_n_0
-                         CARRY4 (Prop_carry4_DI[1]_CO[3])
-                                                      0.724     5.207 r  acc_reg[11]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.000     5.207    acc_reg[11]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     5.538 r  acc_reg[15]_i_8/O[3]
-                         net (fo=1, unplaced)         0.618     6.156    ARG[14]
-                         LUT2 (Prop_lut2_I1_O)        0.307     6.463 r  acc[15]_i_5/O
-                         net (fo=1, unplaced)         0.000     6.463    acc[15]_i_5_n_0
-                         CARRY4 (Prop_carry4_S[2]_CO[3])
-                                                      0.380     6.843 r  acc_reg[15]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     6.843    acc_reg[15]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     6.960 r  acc_reg[19]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     6.960    acc_reg[19]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     7.077 r  acc_reg[23]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     7.077    acc_reg[23]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     7.408 r  acc_reg[27]_i_2/O[3]
-                         net (fo=1, unplaced)         0.618     8.026    acc0[27]
-                         LUT4 (Prop_lut4_I0_O)        0.307     8.333 r  acc[27]_i_1/O
-                         net (fo=1, unplaced)         0.000     8.333    acc[27]_i_1_n_0
-                         FDRE                                         r  acc_reg[27]/D
-  -------------------------------------------------------------------    -------------------
-
-Slack:                    inf
-  Source:                 SD_AXIS_TDATA[11]
-                            (input port)
-  Destination:            acc_reg[23]/D
-  Path Group:             (none)
-  Path Type:              Max at Slow Process Corner
-  Data Path Delay:        8.216ns  (logic 4.698ns (57.185%)  route 3.518ns (42.815%))
-  Logic Levels:           13  (CARRY4=7 IBUF=1 LUT2=2 LUT3=1 LUT4=1 LUT6=1)
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                                                      0.000     0.000 f  SD_AXIS_TDATA[11] (IN)
-                         net (fo=0)                   0.000     0.000    SD_AXIS_TDATA[11]
-                         IBUF (Prop_ibuf_I_O)         0.921     0.921 f  SD_AXIS_TDATA_IBUF[11]_inst/O
-                         net (fo=20, unplaced)        0.800     1.721    SD_AXIS_TDATA_IBUF[11]
-                         LUT2 (Prop_lut2_I0_O)        0.150     1.871 r  acc[3]_i_15/O
-                         net (fo=1, unplaced)         0.449     2.320    acc[3]_i_15_n_0
-                         LUT6 (Prop_lut6_I1_O)        0.124     2.444 r  acc[3]_i_11/O
-                         net (fo=1, unplaced)         0.000     2.444    acc[3]_i_11_n_0
-                         CARRY4 (Prop_carry4_S[3]_CO[3])
-                                                      0.376     2.820 r  acc_reg[3]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.009     2.829    acc_reg[3]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     3.160 r  acc_reg[11]_i_16/O[3]
-                         net (fo=2, unplaced)         0.629     3.789    acc_reg[11]_i_16_n_4
-                         LUT3 (Prop_lut3_I2_O)        0.299     4.088 r  acc[11]_i_10/O
-                         net (fo=2, unplaced)         0.395     4.483    acc[11]_i_10_n_0
-                         CARRY4 (Prop_carry4_DI[1]_CO[3])
-                                                      0.724     5.207 r  acc_reg[11]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.000     5.207    acc_reg[11]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     5.538 r  acc_reg[15]_i_8/O[3]
-                         net (fo=1, unplaced)         0.618     6.156    ARG[14]
-                         LUT2 (Prop_lut2_I1_O)        0.307     6.463 r  acc[15]_i_5/O
-                         net (fo=1, unplaced)         0.000     6.463    acc[15]_i_5_n_0
-                         CARRY4 (Prop_carry4_S[2]_CO[3])
-                                                      0.380     6.843 r  acc_reg[15]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     6.843    acc_reg[15]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     6.960 r  acc_reg[19]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     6.960    acc_reg[19]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     7.291 r  acc_reg[23]_i_2/O[3]
-                         net (fo=1, unplaced)         0.618     7.909    acc0[23]
-                         LUT4 (Prop_lut4_I0_O)        0.307     8.216 r  acc[23]_i_1/O
-                         net (fo=1, unplaced)         0.000     8.216    acc[23]_i_1_n_0
-                         FDRE                                         r  acc_reg[23]/D
-  -------------------------------------------------------------------    -------------------
-
-Slack:                    inf
-  Source:                 SD_AXIS_TDATA[11]
-                            (input port)
-  Destination:            acc_reg[30]/D
-  Path Group:             (none)
-  Path Type:              Max at Slow Process Corner
-  Data Path Delay:        8.195ns  (logic 4.843ns (59.101%)  route 3.352ns (40.899%))
-  Logic Levels:           15  (CARRY4=9 IBUF=1 LUT2=2 LUT3=1 LUT4=1 LUT6=1)
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                                                      0.000     0.000 f  SD_AXIS_TDATA[11] (IN)
-                         net (fo=0)                   0.000     0.000    SD_AXIS_TDATA[11]
-                         IBUF (Prop_ibuf_I_O)         0.921     0.921 f  SD_AXIS_TDATA_IBUF[11]_inst/O
-                         net (fo=20, unplaced)        0.800     1.721    SD_AXIS_TDATA_IBUF[11]
-                         LUT2 (Prop_lut2_I0_O)        0.150     1.871 r  acc[3]_i_15/O
-                         net (fo=1, unplaced)         0.449     2.320    acc[3]_i_15_n_0
-                         LUT6 (Prop_lut6_I1_O)        0.124     2.444 r  acc[3]_i_11/O
-                         net (fo=1, unplaced)         0.000     2.444    acc[3]_i_11_n_0
-                         CARRY4 (Prop_carry4_S[3]_CO[3])
-                                                      0.376     2.820 r  acc_reg[3]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.009     2.829    acc_reg[3]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     3.160 r  acc_reg[11]_i_16/O[3]
-                         net (fo=2, unplaced)         0.629     3.789    acc_reg[11]_i_16_n_4
-                         LUT3 (Prop_lut3_I2_O)        0.299     4.088 r  acc[11]_i_10/O
-                         net (fo=2, unplaced)         0.395     4.483    acc[11]_i_10_n_0
-                         CARRY4 (Prop_carry4_DI[1]_CO[3])
-                                                      0.724     5.207 r  acc_reg[11]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.000     5.207    acc_reg[11]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     5.538 r  acc_reg[15]_i_8/O[3]
-                         net (fo=1, unplaced)         0.618     6.156    ARG[14]
-                         LUT2 (Prop_lut2_I1_O)        0.307     6.463 r  acc[15]_i_5/O
-                         net (fo=1, unplaced)         0.000     6.463    acc[15]_i_5_n_0
-                         CARRY4 (Prop_carry4_S[2]_CO[3])
-                                                      0.380     6.843 r  acc_reg[15]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     6.843    acc_reg[15]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     6.960 r  acc_reg[19]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     6.960    acc_reg[19]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     7.077 r  acc_reg[23]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     7.077    acc_reg[23]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     7.194 r  acc_reg[27]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     7.194    acc_reg[27]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_O[2])
-                                                      0.256     7.450 r  acc_reg[31]_i_4/O[2]
-                         net (fo=1, unplaced)         0.452     7.902    acc0[30]
-                         LUT4 (Prop_lut4_I0_O)        0.293     8.195 r  acc[30]_i_1/O
-                         net (fo=1, unplaced)         0.000     8.195    acc[30]_i_1_n_0
-                         FDRE                                         r  acc_reg[30]/D
-  -------------------------------------------------------------------    -------------------
-
-Slack:                    inf
-  Source:                 SD_AXIS_TDATA[11]
-                            (input port)
-  Destination:            acc_reg[29]/D
-  Path Group:             (none)
-  Path Type:              Max at Slow Process Corner
-  Data Path Delay:        8.149ns  (logic 4.937ns (60.588%)  route 3.212ns (39.412%))
-  Logic Levels:           15  (CARRY4=9 IBUF=1 LUT2=2 LUT3=1 LUT4=1 LUT6=1)
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                                                      0.000     0.000 f  SD_AXIS_TDATA[11] (IN)
-                         net (fo=0)                   0.000     0.000    SD_AXIS_TDATA[11]
-                         IBUF (Prop_ibuf_I_O)         0.921     0.921 f  SD_AXIS_TDATA_IBUF[11]_inst/O
-                         net (fo=20, unplaced)        0.800     1.721    SD_AXIS_TDATA_IBUF[11]
-                         LUT2 (Prop_lut2_I0_O)        0.150     1.871 r  acc[3]_i_15/O
-                         net (fo=1, unplaced)         0.449     2.320    acc[3]_i_15_n_0
-                         LUT6 (Prop_lut6_I1_O)        0.124     2.444 r  acc[3]_i_11/O
-                         net (fo=1, unplaced)         0.000     2.444    acc[3]_i_11_n_0
-                         CARRY4 (Prop_carry4_S[3]_CO[3])
-                                                      0.376     2.820 r  acc_reg[3]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.009     2.829    acc_reg[3]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     3.160 r  acc_reg[11]_i_16/O[3]
-                         net (fo=2, unplaced)         0.629     3.789    acc_reg[11]_i_16_n_4
-                         LUT3 (Prop_lut3_I2_O)        0.299     4.088 r  acc[11]_i_10/O
-                         net (fo=2, unplaced)         0.395     4.483    acc[11]_i_10_n_0
-                         CARRY4 (Prop_carry4_DI[1]_CO[3])
-                                                      0.724     5.207 r  acc_reg[11]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.000     5.207    acc_reg[11]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     5.538 r  acc_reg[15]_i_8/O[3]
-                         net (fo=1, unplaced)         0.618     6.156    ARG[14]
-                         LUT2 (Prop_lut2_I1_O)        0.307     6.463 r  acc[15]_i_5/O
-                         net (fo=1, unplaced)         0.000     6.463    acc[15]_i_5_n_0
-                         CARRY4 (Prop_carry4_S[2]_CO[3])
-                                                      0.380     6.843 r  acc_reg[15]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     6.843    acc_reg[15]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     6.960 r  acc_reg[19]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     6.960    acc_reg[19]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     7.077 r  acc_reg[23]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     7.077    acc_reg[23]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     7.194 r  acc_reg[27]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     7.194    acc_reg[27]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_O[1])
-                                                      0.337     7.531 r  acc_reg[31]_i_4/O[1]
-                         net (fo=1, unplaced)         0.312     7.843    acc0[29]
-                         LUT4 (Prop_lut4_I0_O)        0.306     8.149 r  acc[29]_i_1/O
-                         net (fo=1, unplaced)         0.000     8.149    acc[29]_i_1_n_0
-                         FDRE                                         r  acc_reg[29]/D
-  -------------------------------------------------------------------    -------------------
-
-Slack:                    inf
-  Source:                 SD_AXIS_TDATA[11]
-                            (input port)
-  Destination:            acc_reg[19]/D
-  Path Group:             (none)
-  Path Type:              Max at Slow Process Corner
-  Data Path Delay:        8.099ns  (logic 4.581ns (56.567%)  route 3.518ns (43.433%))
-  Logic Levels:           12  (CARRY4=6 IBUF=1 LUT2=2 LUT3=1 LUT4=1 LUT6=1)
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                                                      0.000     0.000 f  SD_AXIS_TDATA[11] (IN)
-                         net (fo=0)                   0.000     0.000    SD_AXIS_TDATA[11]
-                         IBUF (Prop_ibuf_I_O)         0.921     0.921 f  SD_AXIS_TDATA_IBUF[11]_inst/O
-                         net (fo=20, unplaced)        0.800     1.721    SD_AXIS_TDATA_IBUF[11]
-                         LUT2 (Prop_lut2_I0_O)        0.150     1.871 r  acc[3]_i_15/O
-                         net (fo=1, unplaced)         0.449     2.320    acc[3]_i_15_n_0
-                         LUT6 (Prop_lut6_I1_O)        0.124     2.444 r  acc[3]_i_11/O
-                         net (fo=1, unplaced)         0.000     2.444    acc[3]_i_11_n_0
-                         CARRY4 (Prop_carry4_S[3]_CO[3])
-                                                      0.376     2.820 r  acc_reg[3]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.009     2.829    acc_reg[3]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     3.160 r  acc_reg[11]_i_16/O[3]
-                         net (fo=2, unplaced)         0.629     3.789    acc_reg[11]_i_16_n_4
-                         LUT3 (Prop_lut3_I2_O)        0.299     4.088 r  acc[11]_i_10/O
-                         net (fo=2, unplaced)         0.395     4.483    acc[11]_i_10_n_0
-                         CARRY4 (Prop_carry4_DI[1]_CO[3])
-                                                      0.724     5.207 r  acc_reg[11]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.000     5.207    acc_reg[11]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     5.538 r  acc_reg[15]_i_8/O[3]
-                         net (fo=1, unplaced)         0.618     6.156    ARG[14]
-                         LUT2 (Prop_lut2_I1_O)        0.307     6.463 r  acc[15]_i_5/O
-                         net (fo=1, unplaced)         0.000     6.463    acc[15]_i_5_n_0
-                         CARRY4 (Prop_carry4_S[2]_CO[3])
-                                                      0.380     6.843 r  acc_reg[15]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     6.843    acc_reg[15]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     7.174 r  acc_reg[19]_i_2/O[3]
-                         net (fo=1, unplaced)         0.618     7.792    acc0[19]
-                         LUT4 (Prop_lut4_I0_O)        0.307     8.099 r  acc[19]_i_1/O
-                         net (fo=1, unplaced)         0.000     8.099    acc[19]_i_1_n_0
-                         FDRE                                         r  acc_reg[19]/D
-  -------------------------------------------------------------------    -------------------
-
-Slack:                    inf
-  Source:                 SD_AXIS_TDATA[11]
-                            (input port)
-  Destination:            acc_reg[26]/D
-  Path Group:             (none)
-  Path Type:              Max at Slow Process Corner
-  Data Path Delay:        8.078ns  (logic 4.726ns (58.509%)  route 3.352ns (41.491%))
-  Logic Levels:           14  (CARRY4=8 IBUF=1 LUT2=2 LUT3=1 LUT4=1 LUT6=1)
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                                                      0.000     0.000 f  SD_AXIS_TDATA[11] (IN)
-                         net (fo=0)                   0.000     0.000    SD_AXIS_TDATA[11]
-                         IBUF (Prop_ibuf_I_O)         0.921     0.921 f  SD_AXIS_TDATA_IBUF[11]_inst/O
-                         net (fo=20, unplaced)        0.800     1.721    SD_AXIS_TDATA_IBUF[11]
-                         LUT2 (Prop_lut2_I0_O)        0.150     1.871 r  acc[3]_i_15/O
-                         net (fo=1, unplaced)         0.449     2.320    acc[3]_i_15_n_0
-                         LUT6 (Prop_lut6_I1_O)        0.124     2.444 r  acc[3]_i_11/O
-                         net (fo=1, unplaced)         0.000     2.444    acc[3]_i_11_n_0
-                         CARRY4 (Prop_carry4_S[3]_CO[3])
-                                                      0.376     2.820 r  acc_reg[3]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.009     2.829    acc_reg[3]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     3.160 r  acc_reg[11]_i_16/O[3]
-                         net (fo=2, unplaced)         0.629     3.789    acc_reg[11]_i_16_n_4
-                         LUT3 (Prop_lut3_I2_O)        0.299     4.088 r  acc[11]_i_10/O
-                         net (fo=2, unplaced)         0.395     4.483    acc[11]_i_10_n_0
-                         CARRY4 (Prop_carry4_DI[1]_CO[3])
-                                                      0.724     5.207 r  acc_reg[11]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.000     5.207    acc_reg[11]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     5.538 r  acc_reg[15]_i_8/O[3]
-                         net (fo=1, unplaced)         0.618     6.156    ARG[14]
-                         LUT2 (Prop_lut2_I1_O)        0.307     6.463 r  acc[15]_i_5/O
-                         net (fo=1, unplaced)         0.000     6.463    acc[15]_i_5_n_0
-                         CARRY4 (Prop_carry4_S[2]_CO[3])
-                                                      0.380     6.843 r  acc_reg[15]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     6.843    acc_reg[15]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     6.960 r  acc_reg[19]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     6.960    acc_reg[19]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     7.077 r  acc_reg[23]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     7.077    acc_reg[23]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_O[2])
-                                                      0.256     7.333 r  acc_reg[27]_i_2/O[2]
-                         net (fo=1, unplaced)         0.452     7.785    acc0[26]
-                         LUT4 (Prop_lut4_I0_O)        0.293     8.078 r  acc[26]_i_1/O
-                         net (fo=1, unplaced)         0.000     8.078    acc[26]_i_1_n_0
-                         FDRE                                         r  acc_reg[26]/D
-  -------------------------------------------------------------------    -------------------
-
-Slack:                    inf
-  Source:                 SD_AXIS_TDATA[11]
-                            (input port)
-  Destination:            acc_reg[25]/D
-  Path Group:             (none)
-  Path Type:              Max at Slow Process Corner
-  Data Path Delay:        8.032ns  (logic 4.820ns (60.014%)  route 3.212ns (39.986%))
-  Logic Levels:           14  (CARRY4=8 IBUF=1 LUT2=2 LUT3=1 LUT4=1 LUT6=1)
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                                                      0.000     0.000 f  SD_AXIS_TDATA[11] (IN)
-                         net (fo=0)                   0.000     0.000    SD_AXIS_TDATA[11]
-                         IBUF (Prop_ibuf_I_O)         0.921     0.921 f  SD_AXIS_TDATA_IBUF[11]_inst/O
-                         net (fo=20, unplaced)        0.800     1.721    SD_AXIS_TDATA_IBUF[11]
-                         LUT2 (Prop_lut2_I0_O)        0.150     1.871 r  acc[3]_i_15/O
-                         net (fo=1, unplaced)         0.449     2.320    acc[3]_i_15_n_0
-                         LUT6 (Prop_lut6_I1_O)        0.124     2.444 r  acc[3]_i_11/O
-                         net (fo=1, unplaced)         0.000     2.444    acc[3]_i_11_n_0
-                         CARRY4 (Prop_carry4_S[3]_CO[3])
-                                                      0.376     2.820 r  acc_reg[3]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.009     2.829    acc_reg[3]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     3.160 r  acc_reg[11]_i_16/O[3]
-                         net (fo=2, unplaced)         0.629     3.789    acc_reg[11]_i_16_n_4
-                         LUT3 (Prop_lut3_I2_O)        0.299     4.088 r  acc[11]_i_10/O
-                         net (fo=2, unplaced)         0.395     4.483    acc[11]_i_10_n_0
-                         CARRY4 (Prop_carry4_DI[1]_CO[3])
-                                                      0.724     5.207 r  acc_reg[11]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.000     5.207    acc_reg[11]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     5.538 r  acc_reg[15]_i_8/O[3]
-                         net (fo=1, unplaced)         0.618     6.156    ARG[14]
-                         LUT2 (Prop_lut2_I1_O)        0.307     6.463 r  acc[15]_i_5/O
-                         net (fo=1, unplaced)         0.000     6.463    acc[15]_i_5_n_0
-                         CARRY4 (Prop_carry4_S[2]_CO[3])
-                                                      0.380     6.843 r  acc_reg[15]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     6.843    acc_reg[15]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     6.960 r  acc_reg[19]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     6.960    acc_reg[19]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     7.077 r  acc_reg[23]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     7.077    acc_reg[23]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_O[1])
-                                                      0.337     7.414 r  acc_reg[27]_i_2/O[1]
-                         net (fo=1, unplaced)         0.312     7.726    acc0[25]
-                         LUT4 (Prop_lut4_I0_O)        0.306     8.032 r  acc[25]_i_1/O
-                         net (fo=1, unplaced)         0.000     8.032    acc[25]_i_1_n_0
-                         FDRE                                         r  acc_reg[25]/D
-  -------------------------------------------------------------------    -------------------
-
-Slack:                    inf
-  Source:                 SD_AXIS_TDATA[11]
-                            (input port)
-  Destination:            acc_reg[28]/D
-  Path Group:             (none)
-  Path Type:              Max at Slow Process Corner
-  Data Path Delay:        8.024ns  (logic 4.813ns (59.987%)  route 3.211ns (40.013%))
-  Logic Levels:           15  (CARRY4=9 IBUF=1 LUT2=2 LUT3=1 LUT4=1 LUT6=1)
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                                                      0.000     0.000 f  SD_AXIS_TDATA[11] (IN)
-                         net (fo=0)                   0.000     0.000    SD_AXIS_TDATA[11]
-                         IBUF (Prop_ibuf_I_O)         0.921     0.921 f  SD_AXIS_TDATA_IBUF[11]_inst/O
-                         net (fo=20, unplaced)        0.800     1.721    SD_AXIS_TDATA_IBUF[11]
-                         LUT2 (Prop_lut2_I0_O)        0.150     1.871 r  acc[3]_i_15/O
-                         net (fo=1, unplaced)         0.449     2.320    acc[3]_i_15_n_0
-                         LUT6 (Prop_lut6_I1_O)        0.124     2.444 r  acc[3]_i_11/O
-                         net (fo=1, unplaced)         0.000     2.444    acc[3]_i_11_n_0
-                         CARRY4 (Prop_carry4_S[3]_CO[3])
-                                                      0.376     2.820 r  acc_reg[3]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.009     2.829    acc_reg[3]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     3.160 r  acc_reg[11]_i_16/O[3]
-                         net (fo=2, unplaced)         0.629     3.789    acc_reg[11]_i_16_n_4
-                         LUT3 (Prop_lut3_I2_O)        0.299     4.088 r  acc[11]_i_10/O
-                         net (fo=2, unplaced)         0.395     4.483    acc[11]_i_10_n_0
-                         CARRY4 (Prop_carry4_DI[1]_CO[3])
-                                                      0.724     5.207 r  acc_reg[11]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.000     5.207    acc_reg[11]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     5.538 r  acc_reg[15]_i_8/O[3]
-                         net (fo=1, unplaced)         0.618     6.156    ARG[14]
-                         LUT2 (Prop_lut2_I1_O)        0.307     6.463 r  acc[15]_i_5/O
-                         net (fo=1, unplaced)         0.000     6.463    acc[15]_i_5_n_0
-                         CARRY4 (Prop_carry4_S[2]_CO[3])
-                                                      0.380     6.843 r  acc_reg[15]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     6.843    acc_reg[15]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     6.960 r  acc_reg[19]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     6.960    acc_reg[19]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     7.077 r  acc_reg[23]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     7.077    acc_reg[23]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     7.194 r  acc_reg[27]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     7.194    acc_reg[27]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_O[0])
-                                                      0.232     7.426 r  acc_reg[31]_i_4/O[0]
-                         net (fo=1, unplaced)         0.311     7.737    acc0[28]
-                         LUT4 (Prop_lut4_I0_O)        0.287     8.024 r  acc[28]_i_1/O
-                         net (fo=1, unplaced)         0.000     8.024    acc[28]_i_1_n_0
-                         FDRE                                         r  acc_reg[28]/D
-  -------------------------------------------------------------------    -------------------
-
-Slack:                    inf
-  Source:                 SD_AXIS_TDATA[11]
-                            (input port)
-  Destination:            acc_reg[22]/D
-  Path Group:             (none)
-  Path Type:              Max at Slow Process Corner
-  Data Path Delay:        7.961ns  (logic 4.609ns (57.899%)  route 3.352ns (42.101%))
-  Logic Levels:           13  (CARRY4=7 IBUF=1 LUT2=2 LUT3=1 LUT4=1 LUT6=1)
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                                                      0.000     0.000 f  SD_AXIS_TDATA[11] (IN)
-                         net (fo=0)                   0.000     0.000    SD_AXIS_TDATA[11]
-                         IBUF (Prop_ibuf_I_O)         0.921     0.921 f  SD_AXIS_TDATA_IBUF[11]_inst/O
-                         net (fo=20, unplaced)        0.800     1.721    SD_AXIS_TDATA_IBUF[11]
-                         LUT2 (Prop_lut2_I0_O)        0.150     1.871 r  acc[3]_i_15/O
-                         net (fo=1, unplaced)         0.449     2.320    acc[3]_i_15_n_0
-                         LUT6 (Prop_lut6_I1_O)        0.124     2.444 r  acc[3]_i_11/O
-                         net (fo=1, unplaced)         0.000     2.444    acc[3]_i_11_n_0
-                         CARRY4 (Prop_carry4_S[3]_CO[3])
-                                                      0.376     2.820 r  acc_reg[3]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.009     2.829    acc_reg[3]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     3.160 r  acc_reg[11]_i_16/O[3]
-                         net (fo=2, unplaced)         0.629     3.789    acc_reg[11]_i_16_n_4
-                         LUT3 (Prop_lut3_I2_O)        0.299     4.088 r  acc[11]_i_10/O
-                         net (fo=2, unplaced)         0.395     4.483    acc[11]_i_10_n_0
-                         CARRY4 (Prop_carry4_DI[1]_CO[3])
-                                                      0.724     5.207 r  acc_reg[11]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.000     5.207    acc_reg[11]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331     5.538 r  acc_reg[15]_i_8/O[3]
-                         net (fo=1, unplaced)         0.618     6.156    ARG[14]
-                         LUT2 (Prop_lut2_I1_O)        0.307     6.463 r  acc[15]_i_5/O
-                         net (fo=1, unplaced)         0.000     6.463    acc[15]_i_5_n_0
-                         CARRY4 (Prop_carry4_S[2]_CO[3])
-                                                      0.380     6.843 r  acc_reg[15]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     6.843    acc_reg[15]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117     6.960 r  acc_reg[19]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000     6.960    acc_reg[19]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_O[2])
-                                                      0.256     7.216 r  acc_reg[23]_i_2/O[2]
-                         net (fo=1, unplaced)         0.452     7.668    acc0[22]
-                         LUT4 (Prop_lut4_I0_O)        0.293     7.961 r  acc[22]_i_1/O
-                         net (fo=1, unplaced)         0.000     7.961    acc[22]_i_1_n_0
-                         FDRE                                         r  acc_reg[22]/D
-  -------------------------------------------------------------------    -------------------
+                         (clock main rise edge)       5.000     5.000 r  
+    K19                                               0.000     5.000 r  ACLK (IN)
+                         net (fo=0)                   0.000     5.000    ACLK
+    K19                  IBUF (Prop_ibuf_I_O)         0.804     5.804 r  ACLK_IBUF_inst/O
+                         net (fo=1, routed)           2.006     7.810    ACLK_IBUF
+    BUFGCTRL_X0Y16       BUFG (Prop_bufg_I_O)         0.091     7.901 r  ACLK_IBUF_BUFG_inst/O
+                         net (fo=41, routed)          1.697     9.599    ACLK_IBUF_BUFG
+    SLICE_X111Y14        FDRE                                         r  acc_reg[5]/C
+                         clock pessimism              0.457    10.056    
+                         clock uncertainty           -0.035    10.020    
+    SLICE_X111Y14        FDRE (Setup_fdre_C_D)       -0.284     9.736    acc_reg[5]
+  -------------------------------------------------------------------
+                         required time                          9.736    
+                         arrival time                          -8.838    
+  -------------------------------------------------------------------
+                         slack                                  0.898    
 
 
 
@@ -730,197 +251,70 @@ Slack:                    inf
 
 Min Delay Paths
 --------------------------------------------------------------------------------------
-Slack:                    inf
+Slack (MET) :             0.292ns  (arrival time - required time)
   Source:                 state_reg/C
-                            (rising edge-triggered cell FDRE)
-  Destination:            acc_reg[0]/D
-  Path Group:             (none)
-  Path Type:              Min at Fast Process Corner
-  Data Path Delay:        0.475ns  (logic 0.245ns (51.608%)  route 0.230ns (48.392%))
-  Logic Levels:           2  (FDRE=1 LUT4=1)
+                            (rising edge-triggered cell FDRE clocked by main  {rise@0.000ns fall@0.050ns period=5.000ns})
+  Destination:            state_reg/D
+                            (rising edge-triggered cell FDRE clocked by main  {rise@0.000ns fall@0.050ns period=5.000ns})
+  Path Group:             main
+  Path Type:              Hold (Min at Fast Process Corner)
+  Requirement:            0.000ns  (main rise@0.000ns - main rise@0.000ns)
+  Data Path Delay:        0.412ns  (logic 0.209ns (50.736%)  route 0.203ns (49.264%))
+  Logic Levels:           1  (LUT5=1)
+  Clock Path Skew:        0.000ns (DCD - SCD - CPR)
+    Destination Clock Delay (DCD):    2.028ns
+    Source Clock Delay      (SCD):    1.508ns
+    Clock Pessimism Removal (CPR):    0.520ns
 
     Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
   -------------------------------------------------------------------    -------------------
-                         FDRE                         0.000     0.000 r  state_reg/C
-                         FDRE (Prop_fdre_C_Q)         0.147     0.147 f  state_reg/Q
-                         net (fo=38, unplaced)        0.230     0.377    MO_AXIS_TLAST_OBUF
-                         LUT4 (Prop_lut4_I3_O)        0.098     0.475 r  acc[0]_i_1/O
-                         net (fo=1, unplaced)         0.000     0.475    acc[0]_i_1_n_0
-                         FDRE                                         r  acc_reg[0]/D
+                         (clock main rise edge)       0.000     0.000 r  
+    K19                                               0.000     0.000 r  ACLK (IN)
+                         net (fo=0)                   0.000     0.000    ACLK
+    K19                  IBUF (Prop_ibuf_I_O)         0.167     0.167 r  ACLK_IBUF_inst/O
+                         net (fo=1, routed)           0.674     0.841    ACLK_IBUF
+    BUFGCTRL_X0Y16       BUFG (Prop_bufg_I_O)         0.026     0.867 r  ACLK_IBUF_BUFG_inst/O
+                         net (fo=41, routed)          0.642     1.508    ACLK_IBUF_BUFG
+    SLICE_X112Y43        FDRE                                         r  state_reg/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X112Y43        FDRE (Prop_fdre_C_Q)         0.164     1.672 r  state_reg/Q
+                         net (fo=38, routed)          0.203     1.875    MO_AXIS_TLAST_OBUF
+    SLICE_X112Y43        LUT5 (Prop_lut5_I0_O)        0.045     1.920 r  state_i_1/O
+                         net (fo=1, routed)           0.000     1.920    state_i_1_n_0
+    SLICE_X112Y43        FDRE                                         r  state_reg/D
   -------------------------------------------------------------------    -------------------
 
-Slack:                    inf
-  Source:                 state_reg/C
-                            (rising edge-triggered cell FDRE)
-  Destination:            acc_reg[10]/D
-  Path Group:             (none)
-  Path Type:              Min at Fast Process Corner
-  Data Path Delay:        0.475ns  (logic 0.245ns (51.608%)  route 0.230ns (48.392%))
-  Logic Levels:           2  (FDRE=1 LUT4=1)
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                         FDRE                         0.000     0.000 r  state_reg/C
-                         FDRE (Prop_fdre_C_Q)         0.147     0.147 f  state_reg/Q
-                         net (fo=38, unplaced)        0.230     0.377    MO_AXIS_TLAST_OBUF
-                         LUT4 (Prop_lut4_I3_O)        0.098     0.475 r  acc[10]_i_1/O
-                         net (fo=1, unplaced)         0.000     0.475    acc[10]_i_1_n_0
-                         FDRE                                         r  acc_reg[10]/D
-  -------------------------------------------------------------------    -------------------
-
-Slack:                    inf
-  Source:                 state_reg/C
-                            (rising edge-triggered cell FDRE)
-  Destination:            acc_reg[11]/D
-  Path Group:             (none)
-  Path Type:              Min at Fast Process Corner
-  Data Path Delay:        0.475ns  (logic 0.245ns (51.608%)  route 0.230ns (48.392%))
-  Logic Levels:           2  (FDRE=1 LUT4=1)
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                         FDRE                         0.000     0.000 r  state_reg/C
-                         FDRE (Prop_fdre_C_Q)         0.147     0.147 f  state_reg/Q
-                         net (fo=38, unplaced)        0.230     0.377    MO_AXIS_TLAST_OBUF
-                         LUT4 (Prop_lut4_I3_O)        0.098     0.475 r  acc[11]_i_1/O
-                         net (fo=1, unplaced)         0.000     0.475    acc[11]_i_1_n_0
-                         FDRE                                         r  acc_reg[11]/D
-  -------------------------------------------------------------------    -------------------
-
-Slack:                    inf
-  Source:                 state_reg/C
-                            (rising edge-triggered cell FDRE)
-  Destination:            acc_reg[14]/D
-  Path Group:             (none)
-  Path Type:              Min at Fast Process Corner
-  Data Path Delay:        0.475ns  (logic 0.245ns (51.608%)  route 0.230ns (48.392%))
-  Logic Levels:           2  (FDRE=1 LUT4=1)
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                         FDRE                         0.000     0.000 r  state_reg/C
-                         FDRE (Prop_fdre_C_Q)         0.147     0.147 f  state_reg/Q
-                         net (fo=38, unplaced)        0.230     0.377    MO_AXIS_TLAST_OBUF
-                         LUT4 (Prop_lut4_I3_O)        0.098     0.475 r  acc[14]_i_1/O
-                         net (fo=1, unplaced)         0.000     0.475    acc[14]_i_1_n_0
-                         FDRE                                         r  acc_reg[14]/D
-  -------------------------------------------------------------------    -------------------
-
-Slack:                    inf
-  Source:                 state_reg/C
-                            (rising edge-triggered cell FDRE)
-  Destination:            acc_reg[15]/D
-  Path Group:             (none)
-  Path Type:              Min at Fast Process Corner
-  Data Path Delay:        0.475ns  (logic 0.245ns (51.608%)  route 0.230ns (48.392%))
-  Logic Levels:           2  (FDRE=1 LUT4=1)
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                         FDRE                         0.000     0.000 r  state_reg/C
-                         FDRE (Prop_fdre_C_Q)         0.147     0.147 f  state_reg/Q
-                         net (fo=38, unplaced)        0.230     0.377    MO_AXIS_TLAST_OBUF
-                         LUT4 (Prop_lut4_I3_O)        0.098     0.475 r  acc[15]_i_1/O
-                         net (fo=1, unplaced)         0.000     0.475    acc[15]_i_1_n_0
-                         FDRE                                         r  acc_reg[15]/D
-  -------------------------------------------------------------------    -------------------
-
-Slack:                    inf
-  Source:                 state_reg/C
-                            (rising edge-triggered cell FDRE)
-  Destination:            acc_reg[17]/D
-  Path Group:             (none)
-  Path Type:              Min at Fast Process Corner
-  Data Path Delay:        0.475ns  (logic 0.245ns (51.608%)  route 0.230ns (48.392%))
-  Logic Levels:           2  (FDRE=1 LUT4=1)
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                         FDRE                         0.000     0.000 r  state_reg/C
-                         FDRE (Prop_fdre_C_Q)         0.147     0.147 f  state_reg/Q
-                         net (fo=38, unplaced)        0.230     0.377    MO_AXIS_TLAST_OBUF
-                         LUT4 (Prop_lut4_I3_O)        0.098     0.475 r  acc[17]_i_1/O
-                         net (fo=1, unplaced)         0.000     0.475    acc[17]_i_1_n_0
-                         FDRE                                         r  acc_reg[17]/D
-  -------------------------------------------------------------------    -------------------
-
-Slack:                    inf
-  Source:                 state_reg/C
-                            (rising edge-triggered cell FDRE)
-  Destination:            acc_reg[19]/D
-  Path Group:             (none)
-  Path Type:              Min at Fast Process Corner
-  Data Path Delay:        0.475ns  (logic 0.245ns (51.608%)  route 0.230ns (48.392%))
-  Logic Levels:           2  (FDRE=1 LUT4=1)
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                         FDRE                         0.000     0.000 r  state_reg/C
-                         FDRE (Prop_fdre_C_Q)         0.147     0.147 f  state_reg/Q
-                         net (fo=38, unplaced)        0.230     0.377    MO_AXIS_TLAST_OBUF
-                         LUT4 (Prop_lut4_I3_O)        0.098     0.475 r  acc[19]_i_1/O
-                         net (fo=1, unplaced)         0.000     0.475    acc[19]_i_1_n_0
-                         FDRE                                         r  acc_reg[19]/D
-  -------------------------------------------------------------------    -------------------
-
-Slack:                    inf
-  Source:                 state_reg/C
-                            (rising edge-triggered cell FDRE)
-  Destination:            acc_reg[1]/D
-  Path Group:             (none)
-  Path Type:              Min at Fast Process Corner
-  Data Path Delay:        0.475ns  (logic 0.245ns (51.608%)  route 0.230ns (48.392%))
-  Logic Levels:           2  (FDRE=1 LUT4=1)
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                         FDRE                         0.000     0.000 r  state_reg/C
-                         FDRE (Prop_fdre_C_Q)         0.147     0.147 f  state_reg/Q
-                         net (fo=38, unplaced)        0.230     0.377    MO_AXIS_TLAST_OBUF
-                         LUT4 (Prop_lut4_I3_O)        0.098     0.475 r  acc[1]_i_1/O
-                         net (fo=1, unplaced)         0.000     0.475    acc[1]_i_1_n_0
-                         FDRE                                         r  acc_reg[1]/D
-  -------------------------------------------------------------------    -------------------
-
-Slack:                    inf
-  Source:                 state_reg/C
-                            (rising edge-triggered cell FDRE)
-  Destination:            acc_reg[21]/D
-  Path Group:             (none)
-  Path Type:              Min at Fast Process Corner
-  Data Path Delay:        0.475ns  (logic 0.245ns (51.608%)  route 0.230ns (48.392%))
-  Logic Levels:           2  (FDRE=1 LUT4=1)
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                         FDRE                         0.000     0.000 r  state_reg/C
-                         FDRE (Prop_fdre_C_Q)         0.147     0.147 f  state_reg/Q
-                         net (fo=38, unplaced)        0.230     0.377    MO_AXIS_TLAST_OBUF
-                         LUT4 (Prop_lut4_I3_O)        0.098     0.475 r  acc[21]_i_1/O
-                         net (fo=1, unplaced)         0.000     0.475    acc[21]_i_1_n_0
-                         FDRE                                         r  acc_reg[21]/D
-  -------------------------------------------------------------------    -------------------
-
-Slack:                    inf
-  Source:                 state_reg/C
-                            (rising edge-triggered cell FDRE)
-  Destination:            acc_reg[23]/D
-  Path Group:             (none)
-  Path Type:              Min at Fast Process Corner
-  Data Path Delay:        0.475ns  (logic 0.245ns (51.608%)  route 0.230ns (48.392%))
-  Logic Levels:           2  (FDRE=1 LUT4=1)
-
-    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
-  -------------------------------------------------------------------    -------------------
-                         FDRE                         0.000     0.000 r  state_reg/C
-                         FDRE (Prop_fdre_C_Q)         0.147     0.147 f  state_reg/Q
-                         net (fo=38, unplaced)        0.230     0.377    MO_AXIS_TLAST_OBUF
-                         LUT4 (Prop_lut4_I3_O)        0.098     0.475 r  acc[23]_i_1/O
-                         net (fo=1, unplaced)         0.000     0.475    acc[23]_i_1_n_0
-                         FDRE                                         r  acc_reg[23]/D
-  -------------------------------------------------------------------    -------------------
+                         (clock main rise edge)       0.000     0.000 r  
+    K19                                               0.000     0.000 r  ACLK (IN)
+                         net (fo=0)                   0.000     0.000    ACLK
+    K19                  IBUF (Prop_ibuf_I_O)         0.355     0.355 r  ACLK_IBUF_inst/O
+                         net (fo=1, routed)           0.731     1.086    ACLK_IBUF
+    BUFGCTRL_X0Y16       BUFG (Prop_bufg_I_O)         0.029     1.115 r  ACLK_IBUF_BUFG_inst/O
+                         net (fo=41, routed)          0.913     2.028    ACLK_IBUF_BUFG
+    SLICE_X112Y43        FDRE                                         r  state_reg/C
+                         clock pessimism             -0.520     1.508    
+    SLICE_X112Y43        FDRE (Hold_fdre_C_D)         0.120     1.628    state_reg
+  -------------------------------------------------------------------
+                         required time                         -1.628    
+                         arrival time                           1.920    
+  -------------------------------------------------------------------
+                         slack                                  0.292    
 
 
+
+
+
+Pulse Width Checks
+--------------------------------------------------------------------------------------
+Clock Name:         main
+Waveform(ns):       { 0.000 0.050 }
+Period(ns):         5.000
+Sources:            { ACLK }
+
+Check Type        Corner  Lib Pin  Reference Pin  Required(ns)  Actual(ns)  Slack(ns)  Location        Pin
+Min Period        n/a     BUFG/I   n/a            2.155         5.000       2.845      BUFGCTRL_X0Y16  ACLK_IBUF_BUFG_inst/I
+Low Pulse Width   Slow    FDRE/C   n/a            0.500         4.950       4.450      SLICE_X113Y17   acc_reg[20]/C
+High Pulse Width  Slow    FDRE/C   n/a            0.500         0.050       -0.450     SLICE_X113Y14   acc_reg[11]/C
 
 
 
