@@ -187,10 +187,40 @@ When s2_valid = 1 and s2_last = 1, the finished result is captured into mo_data 
 
 ---
 
-## 5. ZedBoard System Integration & Testing (`[TODO: Physical ZedBoard Results]`)
+## 5. ZedBoard System Integration & Testing
 
-### 5.6 Vivado ILA Screenshot (Team 06 = `0x00000006`)
-- **[TODO — Physical ZedBoard Required]**: Insert readable Vivado ILA screenshot triggered on `MO_AXIS_TDATA == 0x00000006` from the `TEAM` test in `main.cpp`.
+### 5.4 Communicating with the MAC Unit
 
-### 5.7 Software Testing Strategy, Comprehensiveness Argument, and Design Status Table
-- **[TODO — Physical ZedBoard Required]**: Run `main.cpp` on the ZedBoard, paste serial PASS/us timing results (`T1, T2, T4, T5a, T5b, TEAM, T7`), and fill final ZedBoard verification status.
+To communicate with my staged MAC on the ZedBoard, I wrote pack() and mac_hw() in software_testing/src/main.cpp using the AXI-Stream FIFO registers. Because the FIFO transfers 32-bit words while my MAC expects a 16-bit packed input, pack() places the signed 8-bit weight in bits [15:8] and the signed 8-bit activation in bits [7:0] of a 32-bit word.
+
+In mac_hw(), I write all n packed inputs to XLLF_TDFD_OFFSET and then write the total byte length (n × 4) to XLLF_TLF_OFFSET so the FIFO sets TLAST on the final word. To read the result back, the function waits until XLLF_RDFO_OFFSET is non-zero, reads XLLF_RLF_OFFSET, and reads the signed 32-bit accumulated output from XLLF_RDFD_OFFSET. I wrapped all ZedBoard-specific register calls inside #ifdef ZEDBOARD so the same file also compiles and runs on the lab Linux computer for software verification.
+
+### 5.6 Vivado ILA Screenshot (Team 06 = 0x00000006)
+
+- **[TODO — Physical ZedBoard Required]**: Insert readable Vivado ILA screenshot triggered on `MO_AXIS_TDATA == 0x00000006` (`TVALID = 1`, `TREADY = 1`, `TLAST = 1`) from the `TEAM` test in `main.cpp`.
+
+### 5.7 Testing Strategy, Comprehensiveness, and Design Status
+
+To test the hardware integration, I wrote check() and run_tests() in main.cpp. For each test case, check() calculates the expected result in software using mac_sw(), runs the same inputs on the FPGA using mac_hw(), compares the two outputs to print PASS or FAIL, and measures the hardware execution time in microseconds using XTime_GetTime(). Before running on the ZedBoard, I verified the software reference path on the lab Linux machine (`make rebuild && ./build/main`) and confirmed that the Vitis project builds with zero errors using `staged_mac_bd_wrapper.xsa`.
+
+I think this testing strategy is comprehensive because it checks both basic arithmetic correctness and the main edge cases for my conv2d layer against an exact software copy. As listed in Table 3, the tests check single multiplication (T1), multi-input accumulation (T2), signed negative multiplication and 32-bit sign extension (T4), signed 8-bit maximum and minimum limits (T5a and T5b), the Team 06 output value for the ILA trigger (TEAM = 6), and a full 75-MAC sequence matching one conv2d output (T7 = 450). In addition, repeating the TEAM transaction in a loop at the end of main() allows the Vivado ILA to capture the AXI-Stream output cleanly at runtime.
+
+#### Table 3. Software-Hardware Test Cases in `main.cpp`
+
+| Test | Input Sequence (w, a) | Function Tested | Expected (`mac_sw`) | ZedBoard (`mac_hw`) | Time (us) |
+| :---: | :--- | :--- | :---: | :---: | :---: |
+| T1 | (1, 1) | Single multiplication & AXI-FIFO handshake | 1 | `[ZedBoard]` | `[ZedBoard]` |
+| T2 | (1, 2), (2, 3), (3, 1) | Multi-beat accumulation | 11 | `[ZedBoard]` | `[ZedBoard]` |
+| T4 | (−2, 3) | Signed negative product & sign extension | −6 | `[ZedBoard]` | `[ZedBoard]` |
+| T5a | (127, 127) | Positive signed 8-bit limit | 16,129 | `[ZedBoard]` | `[ZedBoard]` |
+| T5b | (−128, −128) | Negative signed 8-bit limit | 16,384 | `[ZedBoard]` | `[ZedBoard]` |
+| TEAM | (2, 3) | Team 06 output for ILA trigger (`0x00000006`) | 6 | `[ZedBoard]` | `[ZedBoard]` |
+| T7 | 75 × (2, 3) | Full 75-MAC `conv2d` output & timing | 450 | `[ZedBoard]` | `[ZedBoard]` |
+
+#### Table 4. Current Status of Lab 3 Designs
+
+| Design Component | Implementation | Simulation (Testbench) | Synthesis / Bitstream | ZedBoard Verification |
+| :--- | :--- | :--- | :--- | :--- |
+| `staged_mac` (8-bit) | Complete (`staged_mac.vhd`) | Complete (18/18 PASS) | Complete (`staged_mac_bd_wrapper.xsa` with System ILA) | Pending ZedBoard run & ILA capture |
+| `piped_mac` (8-bit) | Complete (`piped_mac.vhd`) | Complete (15/15 PASS) | Complete (Synthesized & `.xsa` built) | Pending ZedBoard run |
+| `software_testing` (`main.cpp`) | Complete (`pack`, `mac_hw`, `mac_sw`, `run_tests`) | Complete (Lab Linux SW build & `T1–T7` verified) | Complete (Vitis ARM `.elf` build 0 errors) | Pending ZedBoard `flash_vitis` run |
