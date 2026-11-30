@@ -137,7 +137,7 @@ Total cycles = 60 × 60 × 32 × 77 = 8,870,400
 Time per layer = 8,870,400 / (257.14 × 10⁶) ≈ 34.50 ms
 Maximum throughput ≈ 28.99 layer executions per second
 
-With multiple PEs, different outputs can be calculated in parallel. For example, because conv2d has 32 output channels, P PEs can compute P output channels simultaneously, ideally making the calculation P times faster if the work is divided evenly. I think this estimate is reasonable when memory and data transfer overheads are ignored, as the instructions allow. In practice, however, feeding P MAC units every cycle requires P times the data bandwidth, so waiting for data over off-chip memory or AXI-FIFO transfers will make it slower on the board.
+With multiple PEs, I can calculate different outputs at the same time. For example, because conv2d has 32 output channels, P PEs can compute P channels in parallel, which would ideally be P times faster if the work is divided evenly. I think this estimate is reasonable when memory and data transfer overheads are ignored, as the instructions allow. In practice, feeding P MAC units every cycle also needs P times more data bandwidth, so waiting for data from memory or the AXI-FIFO makes it slower on the board.
 
 ---
 
@@ -157,9 +157,7 @@ Three stages are the natural split for my approach, with the multiplier and adde
 
 ### b. Justify why your tests were sufficient
 
-I implemented the pipelined MAC in piped_mac.vhd and verified it in Vivado using a self-checking VHDL testbench (tb_piped_mac.vhd) that checks 15 expected outputs (T1 through T11b) along with a 100 us timeout watchdog to catch deadlocks. All tests passed.
-
-I think these tests are sufficient because they check both the arithmetic calculations and how data moves through the pipeline. Tests T1 through T7 verify multiplication, accumulation, bias loading (T3), negative sign extension (T4), signed 8-bit limits (T5a and T5b), separate groups (T6), and 75 MAC operations for one Conv2D output (T7 = 455). Beyond arithmetic, tests T8 through T11 specifically check pipeline behavior: T9 sends consecutive groups with no idle gap, T10 checks that data while TVALID = 0 (0x0505) is ignored, and T8 and T11 stall MO_AXIS_TREADY = 0 while valid data is still inside the pipeline stages. The testbench monitor checks on every clock edge that SD_AXIS_TREADY drops during stalls, that the output data, TID, and TLAST stay unchanged until accepted, and that all 15 outputs match without mixing or losing data.
+I implemented the pipelined MAC in piped_mac.vhd and tested it in Vivado using a VHDL testbench (tb_piped_mac.vhd) that checks 15 outputs (T1 through T11b). All 15 outputs passed. I think these tests are sufficient because they check both the calculations and how data moves through the pipeline. Tests T1 through T7 check multiplication, accumulation, bias loading (T3), negative sign extension (T4), signed 8-bit limits (T5a and T5b), separate groups (T6), and 75 MAC operations for one conv2d output (T7 = 455). I also added pipeline tests in T8 through T11: T9 sends back-to-back groups with no idle gap, T10 checks that data during TVALID = 0 is ignored, and T8 and T11 hold MO_AXIS_TREADY = 0 while valid data is still inside the pipeline. During stalls, the testbench checks that SD_AXIS_TREADY goes low and that the output data, TID, and TLAST stay unchanged until accepted.
 
 ### c. Report the maximum frequency and calculate the maximum throughput of a layer of your choosing
 
@@ -177,13 +175,11 @@ Throughput = 152,280,000 / 8,755,200 ≈ 17.4 layers per second
 
 ### d. Considering the maximum depth of your pipeline, what are the hazards that exist? Under what conditions for your specific DNN layer would these hazards require attention? Show your calculations and describe your reasoning.
 
-Based on my piped_mac.vhd design (three stages: input register, multiply/bias register, and accumulate with output capture), two main hazards exist when considering pipeline depth:
+In my piped_mac.vhd design (input, multiply, and accumulate stages), there are two main hazards to consider when looking at pipeline depth.
 
-1. Read-After-Write (RAW) Data Hazard on the Accumulator (acc):
-In Stage 3, each accumulation computes sum = acc + resize(s2_val, 32) and stores it back into acc on the next rising clock edge. Because each addition depends on the previous cycle's acc value, the dependency distance is 1 cycle. In my 3-stage design, the 32-bit addition completes in one cycle, so no RAW hazard occurs. However, if the accumulator adder itself were split into K ≥ 2 stages to increase pipeline depth, a new product arriving every cycle would read an old acc value K − 1 cycles before the previous sum finishes. For my conv2d layer (N = 75 MACs per output), handling this would require either stalling K − 1 cycles between MACs (increasing cycles per output from 75 to 75 × K and cutting throughput by K×), or interleaving K independent output channels. Because conv2d has M = 32 output channels, interleaving can hide the hazard only when K ≤ 32; if K > 32, stalls would still be required.
+The first hazard is a read-after-write (RAW) data hazard on the accumulator (acc). In stage 3, each addition computes acc + resize(s2_val, 32) and saves the sum back into acc on the next clock edge, so each cycle depends on the previous cycle's acc value. In my 3-stage design, the 32-bit addition finishes in one cycle, so no RAW hazard happens. However, if the adder were split into K >= 2 stages to make the pipeline deeper, a new product arriving every cycle would read an old acc value K - 1 cycles before the previous sum finishes. For my conv2d layer (N = 75 MACs per output), this would require either stalling K - 1 cycles between MACs (increasing cycles per output from 75 to 75 × K and cutting throughput by K times), or interleaving K independent output channels. Because conv2d has 32 output channels, interleaving only works when K <= 32; if K > 32, stalls would still be needed.
 
-2. Back-Pressure / Output-Overwrite Control Hazard (stall):
-When s2_valid = 1 and s2_last = 1, the finished result is captured into mo_data and mo_valid is set to 1. If the downstream receiver is not ready to accept the previous result (mo_valid = 1 and MO_AXIS_TREADY = 0), letting the pipeline advance would overwrite mo_data or corrupt acc. In piped_mac.vhd, I prevent this with stall = mo_valid and not MO_AXIS_TREADY, which lowers SD_AXIS_TREADY and holds all pipeline registers. For conv2d, one output is produced every 76 cycles (1 bias + 75 MACs), so this hazard only reduces throughput if the receiver stalls for more than 76 cycles, or in a layer with very few MACs per output (N ≤ 2) where TLAST arrives faster than the receiver can read mo_data.
+The second hazard is a control hazard when the output is stalled. When s2_valid = 1 and s2_last = 1, the result is saved into mo_data and mo_valid becomes 1. If the receiver is not ready to accept the previous output (mo_valid = 1 and MO_AXIS_TREADY = 0), letting the pipeline keep moving would overwrite mo_data or change acc. In piped_mac.vhd, I prevent this with stall = mo_valid and not MO_AXIS_TREADY, which drops SD_AXIS_TREADY and holds all pipeline registers. For conv2d, one output finishes every 76 cycles (1 bias + 75 MACs), so this only slows down throughput if the receiver stalls for more than 76 cycles, or in a layer with very few MACs per output (N <= 2) where TLAST arrives faster than the receiver reads mo_data.
 
 ---
 
@@ -201,13 +197,13 @@ In mac_hw(), I write all n packed inputs to XLLF_TDFD_OFFSET and then write the 
 
 *Figure 4. Vivado ILA Capture of `staged_mac_0` Outputting Team Number 6 (`0x00000006`)*
 
-Figure 4 shows the Vivado ILA capture triggered on `MO_AXIS_TDATA == 0x00000006` with `TVALID = 1` while running the `TEAM` test (`2 × 3 = 6`) on the ZedBoard. At sample 2,048, `staged_mac_0` outputs `0x00000006` with `TVALID = 1`, `TREADY = 1`, and `TLAST = 1`, confirming a valid AXI-Stream transfer.
+Figure 4 shows the Vivado ILA capture triggered on `MO_AXIS_TDATA == 0x00000006` with `TVALID = 1` while running the `TEAM` test (`2 × 3 = 6`) on the ZedBoard. At sample 2,048, `staged_mac_0` outputs `0x00000006` with `TVALID = 1`, `TREADY = 1`, and `TLAST = 1`.
 
 ### 5.7 Testing Strategy, Comprehensiveness, and Design Status
 
 To test the hardware integration, I wrote check() and run_tests() in main.cpp. For each test case, check() calculates the expected result in software using mac_sw(), runs the same inputs on the FPGA using mac_hw(), compares the two outputs to print PASS or FAIL, and measures the hardware execution time in microseconds using XTime_GetTime(). After verifying the software path on the lab Linux machine and building the Vitis project with `staged_mac_bd_wrapper.xsa`, I flashed and ran the design on the ZedBoard using `./scripts/flash_vitis`. All 7 tests (T1 through T7, including TEAM) passed on the board with exact matches between `mac_hw()` and `mac_sw()`, taking ~0.97–1.40 us for single/short transactions and 16.563 us for a full 75-MAC `conv2d` output (T7).
 
-I think this testing strategy is comprehensive because it checks both basic arithmetic correctness and the main edge cases for my conv2d layer against an exact software copy. As listed in Table 3, the tests check single multiplication (T1), multi-input accumulation (T2), signed negative multiplication and 32-bit sign extension (T4), signed 8-bit maximum and minimum limits (T5a and T5b), the Team 06 output value for the ILA trigger (TEAM = 6), and a full 75-MAC sequence matching one conv2d output (T7 = 450). In addition, repeating the TEAM transaction in a loop at the end of main() allows the Vivado ILA to capture the AXI-Stream output cleanly at runtime.
+I think this testing strategy is comprehensive because it checks both normal calculations and the main edge cases for my conv2d layer against the same calculation in software. As shown in Table 3, the tests check single multiplication (T1), accumulation (T2), negative multiplication and sign extension (T4), signed 8-bit limits (T5a and T5b), my team number output for the ILA trigger (TEAM = 6), and 75 MAC operations for one conv2d output (T7 = 450). I also repeated the TEAM test in a loop at the end of main() so the Vivado ILA could capture the output while the board was running.
 
 #### Table 3. Software-Hardware Test Cases in `main.cpp`
 
