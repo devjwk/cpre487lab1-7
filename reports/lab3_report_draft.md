@@ -1,8 +1,10 @@
-# CprE 487/587 – Lab 3 Report Draft (Synced with Downloads/Lab3Report.docx + Fresh Remote Linux .rpt)
+# CprE 487/587 – Lab 3 Report Draft (Team 06 – Jongwoo Kim)
 
 ---
 
-## 3.3 Show that such a MAC unit will never need to saturate or handle overflow for our model
+## 3.3 Fixed-Point MAC
+
+### Show that such a MAC unit will never need to saturate or handle overflow for our model
 
 The weights and activations are signed 8-bit integers, ranging from −128 to 127. The largest product is (−128) × (−128) = 16,384, which also bounds the absolute value of any product. To find the worst case, I checked the accumulation count of each layer in our model: the largest convolutional layer (conv2d_1) accumulates 5 × 5 × 32 = 800 products per output, while the first Dense layer accumulates 2,048 products per output, making it the upper bound for the entire model. Starting from zero, the worst-case accumulation magnitude is:
 
@@ -52,64 +54,100 @@ A non-zero initial value is needed to include the bias of the convolution layer 
 | 6 | Two successive sequences: 0x0203 (TLAST = 1); 0x0304 (TLAST = 1) | Accumulator clearing between separate calculations | 2 × 3 = 6, then 3 × 4 = 12 | 0x00000006, then 0x0000000C |
 | 7 | 0x0005 (TUSER = 1), followed by 75 inputs of 0x0203 (TLAST = 1 only on the final input) | Bias initialization and 75 MAC operations for one conv2d output | 5 + 75 × (2 × 3) = 455 | 0x000001C7 |
 
-### c. Define the module interface
-*(Figure 1. Interface of the State Machine MAC Module — already embedded in `Downloads/Lab3Report.docx`)*
+### c. Define the module interface (i.e., draw the symbol box around the basic design provided by the textbook)
+
+![Figure 1. Interface of the State Machine MAC Module](lab3_figures/fig1_staged_mac_interface.png)
+
+*Figure 1. Interface of the State Machine MAC Module*
 
 ### d. Create a schematic diagram of your design with signal names, widths, and ports defined
-*(Figure 2. Schematic of the State Machine MAC Module — already embedded in `Downloads/Lab3Report.docx`)*
+
+![Figure 2. Schematic of the State Machine MAC Module](lab3_figures/fig2_staged_mac_schematic.png)
+
+*Figure 2. Schematic of the State Machine MAC Module*
 
 ### e. Calculate (and report) all of the required bit-widths you will need based on the specific layer you implemented
 
 For my selected conv2d layer, one output requires 75 MAC operations:
+
 N = 5 × 5 × 3 = 75
 
 Both the weight and activation are signed 8-bit values. The packed input and multiplication result therefore require 16 bits:
+
 Input width = 8 + 8 = 16 bits
 Product width = 8 + 8 = 16 bits
 
 Using the textbook formula, the accumulator requires 23 bits. The extra bits allow it to hold the sum of 75 products:
+
 Accumulator width = 8 + 8 + ⌈log₂(75)⌉ = 23 bits
 
 My design uses the full signed 16-bit input as the initial bias. Including this bias, the accumulated result is bounded by:
+
 Minimum result = −2¹⁵ + 75 × (−128 × 127) = −1,251,968
 Maximum result = (2¹⁵ − 1) + 75 × (−128 × −128) = 1,261,567
 
 Both bounds fit within the signed 32-bit range:
+
 −2³¹ ≤ −1,251,968 ≤ result ≤ 1,261,567 ≤ 2³¹ − 1
 
-Therefore, my design uses a 32-bit accumulator and output. The MUX selection and minimum FSM state widths are:
+Therefore, my design uses a 32-bit accumulator and output. The widths used in the design are listed below.
+
+| Signal or Component | Bit Width | Reason |
+| :--- | :---: | :--- |
+| Weight | 8 | Specified signed input precision |
+| Activation | 8 | Specified signed input precision |
+| SD_AXIS_TDATA | 16 | Two packed 8-bit operands |
+| Initial bias | 16 | Full input interpreted as a signed value |
+| Multiplication result | 16 | 8-bit × 8-bit multiplication |
+| Extended product and bias | 32 | Sign-extended to match the accumulator |
+| Adder inputs and result | 32 | Match the accumulator width |
+| MUX data inputs and output | 32 | Select zero, bias, or accumulated sum |
+| Accumulator | 32 | Satisfies the calculated width requirement |
+| MO_AXIS_TDATA | 32 | Defined by the template |
+| SD_AXIS_TID, ID register, and MO_AXIS_TID | 8 each | Defined by the template |
+| MUX selection, sel | 2 | Three possible selections |
+| acc_en and id_en | 1 each | Enable or hold |
+| TVALID, TREADY, TLAST, and TUSER ports | 1 each | Boolean control signals |
+| ACLK and ARESETN | 1 each | Clock and reset |
+| FSM state | Minimum 1 | Two states; actual encoding depends on synthesis |
+
+The MUX selection and minimum FSM state widths are:
+
 Selection width = ⌈log₂(3)⌉ = 2 bits
 Minimum state width = ⌈log₂(2)⌉ = 1 bit
 
 ### f. Justify why your tests were sufficient
 
-I designed my 18 test cases in tb_staged_mac.vhd to verify both the arithmetic datapath and the AXI-Stream control FSM. For the datapath, I tested signed 8-bit limits (−128 and 127), negative products, signed 16-bit bias bounds (−32,768 and 32,767), and a full 75-product sequence matching one conv2d output (Case 7 = 455). For protocol and state control, I added input idle gaps (TVALID = 0) and 4-cycle output stalls (MO_AXIS_TREADY = 0) to confirm that the accumulator and output metadata remain unchanged while waiting. Finally, I tested resets during both accumulation and output states, as well as consecutive sequences, to ensure previous results do not affect the next calculation. Because all 18 automated checks passed without hitting the 100 us timeout watchdog, I considered the tests sufficient.
+I designed my 18 test cases in tb_staged_mac.vhd to verify both the arithmetic datapath and the AXI-Stream control FSM. For the datapath, I tested signed 8-bit input limits (−128 and 127), negative products, signed 16-bit bias bounds (−32,768 and 32,767), and a full 75-product sequence matching one conv2d output (Case 7 = 455). For protocol and state control, I added input idle gaps (TVALID = 0) and 4-cycle output stalls (MO_AXIS_TREADY = 0) to confirm that the accumulator and output metadata remain unchanged while waiting. Finally, I tested resets during both accumulation and output states, as well as consecutive sequences, to ensure previous results do not affect the next calculation. Because all 18 automated checks passed without hitting the 100 us timeout watchdog, I considered these tests sufficient to verify the module.
 
-### g. Report the maximum frequency, resource utilization, and critical path of the design. Calculate maximum throughput and PE scaling.
+### g. Report the maximum frequency, resource utilization, and the critical path of the design. Calculate the maximum throughput of your design for a single layer of your choosing, and discuss multi-PE scaling.
 
-From the Vivado post-implementation reports generated on the lab Linux machine (`timing_summary.rpt`, `critical_path.rpt`, `utilization.rpt`), my staged MAC uses 118 LUTs, 41 flip-flops, 0 DSPs, and 0 block RAMs. Under the 5.000 ns clock period constraint, the worst-case setup slack is +0.898 ns (MET), giving an estimated maximum frequency of:
+My MAC used 119 LUTs, 41 flip-flops, 0 DSPs, and 0 block RAMs.
+Estimated maximum frequency with the current timing constraints is 257.14 MHz.
+Critical path goes from acc_reg[1] through the adder to acc_reg[31], with a delay of 3.753 ns.
 
-Fmax = 1000 / (5.000 − 0.898) = 1000 / 4.102 ≈ 243.78 MHz
+I selected the first Conv2D layer. Each output needs 75 MAC operations, and the output size is 60 × 60 × 32:
 
-The critical path goes from state_reg/C to acc_reg[5]/D, with a data path delay of 3.712 ns.
-
-I selected the first Conv2D layer for the throughput calculation. Each output needs 75 MAC operations, and the output size is 60 × 60 × 32:
 Total MAC operations = 60 × 60 × 32 × 75 = 8,640,000
 
 Each MAC operation takes one cycle. Loading the bias takes one extra cycle, and sending the result and clearing the accumulator takes another cycle:
+
 Cycles per output = 75 + 1 + 1 = 77
 Total cycles = 60 × 60 × 32 × 77 = 8,870,400
-Time per layer = 8,870,400 / (243.78 × 10⁶) ≈ 36.39 ms
-Maximum throughput ≈ 27.48 layer executions per second
+Time per layer = 8,870,400 / (257.14 × 10⁶) ≈ 34.50 ms
+Maximum throughput ≈ 28.99 layer executions per second
 
-With multiple PEs, different outputs can be calculated in parallel. For example, because conv2d has 32 output channels, P PEs can compute P output channels simultaneously, ideally making the calculation P times faster if the work is divided evenly. I think this estimate is reasonable when memory and data transfer overheads are ignored, as the instructions allow. In practice, however, feeding P MAC units every cycle requires P times the data bandwidth, so waiting for data over off-chip memory or AXI-FIFO transfers will limit the actual speedup on the ZedBoard.
+With multiple PEs, different outputs can be calculated in parallel. For example, because conv2d has 32 output channels, P PEs can compute P output channels simultaneously, ideally making the calculation P times faster if the work is divided evenly. I think this estimate is reasonable when memory and data transfer overheads are ignored, as the instructions allow. In practice, however, feeding P MAC units every cycle requires P times the data bandwidth, so waiting for data over off-chip memory or AXI-FIFO transfers will make it slower on the board.
 
 ---
 
 ## 3.4 Manual Pipelining
 
-### a. Identify and report "natural" spots for pipeline registers, overall approach (with figure), and maximum number of stages
-*(Figure 3. Pipelined MAC schematic — already embedded in `Downloads/Lab3Report.docx`)*
+### a. Identify and report "natural" spots where you would consider inserting pipeline registers in your design. Describe your overall approach, including a figure. What are the maximum number of stages you could achieve?
+
+![Figure 3. Pipelined MAC Schematic](lab3_figures/fig3_piped_mac_schematic.png)
+
+*Figure 3. Pipelined MAC schematic*
 
 I would place registers at the input and after the multiplier, as shown in Figure 3. This separates multiplication from accumulation and reduces the amount of calculation that must finish in one cycle. I would also pass the control signals through the registers with the data.
 
@@ -119,35 +157,40 @@ Three stages are the natural split for my approach, with the multiplier and adde
 
 ### b. Justify why your tests were sufficient
 
-I implemented the pipelined MAC in piped_mac.vhd and verified it in Vivado using a self-checking VHDL testbench (tb_piped_mac.vhd) that validates 15 expected outputs (T1 through T11b) along with a 100 us timeout watchdog to catch deadlocks. All tests passed.
+I implemented the pipelined MAC in piped_mac.vhd and verified it in Vivado using a self-checking VHDL testbench (tb_piped_mac.vhd) that checks 15 expected outputs (T1 through T11b) along with a 100 us timeout watchdog to catch deadlocks. All tests passed.
 
-I consider these tests sufficient because they verify both the arithmetic datapath and pipeline-specific control behavior. Tests T1 through T7 check single multiplication, multi-beat accumulation, bias loading (T3), negative sign extension (T4), signed 8-bit limits (T5a and T5b), accumulator clearing between groups (T6), and a full 75-MAC conv2d output with bias (T7 = 455). Beyond arithmetic, tests T8 through T11 specifically target pipeline hazards: T9 sends consecutive groups with zero idle cycles between them, T10 verifies that data presented while TVALID = 0 (0x0505) is ignored, and T8 and T11 assert MO_AXIS_TREADY = 0 while valid data is still in flight inside the pipeline stages. The testbench monitor process checks on every clock edge that SD_AXIS_TREADY deasserts during stalls, that MO_AXIS_TDATA, MO_AXIS_TID, and MO_AXIS_TLAST remain unchanged until accepted, and that all 15 outputs match their expected values and TIDs without data loss or mixing.
+I think these tests are sufficient because they check both the arithmetic calculations and how data moves through the pipeline. Tests T1 through T7 verify multiplication, accumulation, bias loading (T3), negative sign extension (T4), signed 8-bit limits (T5a and T5b), separate groups (T6), and 75 MAC operations for one Conv2D output (T7 = 455). Beyond arithmetic, tests T8 through T11 specifically check pipeline behavior: T9 sends consecutive groups with no idle gap, T10 checks that data while TVALID = 0 (0x0505) is ignored, and T8 and T11 stall MO_AXIS_TREADY = 0 while valid data is still inside the pipeline stages. The testbench monitor checks on every clock edge that SD_AXIS_TREADY drops during stalls, that the output data, TID, and TLAST stay unchanged until accepted, and that all 15 outputs match without mixing or losing data.
 
-### c. Report the maximum frequency and layer throughput
+### c. Report the maximum frequency and calculate the maximum throughput of a layer of your choosing
 
-From the Vivado timing report on the lab Linux machine (`lab3/piped_mac/critical_path.rpt`, 5.000 ns clock period constraint), the worst negative slack is −0.910 ns, with a critical data path delay of 5.881 ns inside the Stage 2 multiplier (s2_val0__4 to s2_val_reg[13]). The synthesized pipelined MAC uses 153 LUTs, 127 flip-flops, 0 DSPs, and 0 block RAMs. The estimated maximum frequency is:
+The estimated maximum frequency under the current timing constraints is:
 
-Fmax = 1000 / (5.000 − (−0.910)) = 1000 / 5.910 ≈ 169.20 MHz
+Fmax = 1000 / (5 − (−1.567)) ≈ 152.28 MHz
 
 For my first Conv2D layer, there are 60 × 60 × 32 outputs. Each output requires 75 MAC inputs and one bias input, so I used 76 cycles per output:
+
 Total cycles = 60 × 60 × 32 × 76 = 8,755,200
-Time per layer = 8,755,200 / (169.20 × 10⁶) ≈ 51.74 ms
-Throughput = 169,200,000 / 8,755,200 ≈ 19.33 layers per second
 
-### d. Pipeline Hazards and Conditions Requiring Attention in Our DNN Layer
+Ignoring the short pipeline startup and drain time, the estimated maximum throughput is:
 
-Based on my piped_mac.vhd implementation (3 pipeline stages: STAGE1 input register, STAGE2 multiply/bias register, and STAGE3 accumulate with output capture), two main hazards must be considered as pipeline depth increases:
+Throughput = 152,280,000 / 8,755,200 ≈ 17.4 layers per second
+
+### d. Considering the maximum depth of your pipeline, what are the hazards that exist? Under what conditions for your specific DNN layer would these hazards require attention? Show your calculations and describe your reasoning.
+
+Based on my piped_mac.vhd design (three stages: input register, multiply/bias register, and accumulate with output capture), two main hazards exist when considering pipeline depth:
 
 1. Read-After-Write (RAW) Data Hazard on the Accumulator (acc):
-In STAGE3, accumulation computes sum = acc + resize(s2_val, 32) and writes sum back into acc on the next rising clock edge. Because each MAC operation depends on the previous cycle's acc value, the loop-carried dependency distance is 1 cycle. In my 3-stage design, the 32-bit addition completes within a single cycle, so no RAW hazard occurs (one MAC per cycle, II = 1). However, if the accumulator adder itself were split into K ≥ 2 pipeline stages to push Fmax higher, a new product arriving every cycle would read a stale acc value K − 1 cycles before the previous sum finishes. For my selected conv2d layer (N = 75 MACs per output), avoiding this hazard would either require stalling K − 1 cycles between consecutive MACs—increasing cycles per output from 75 to 75 × K and cutting throughput by K×—or interleaving K independent output channels through the pipeline. Because conv2d has M = 32 output channels, channel interleaving can hide the hazard only when K ≤ 32; if K > 32, stalls would be unavoidable.
+In Stage 3, each accumulation computes sum = acc + resize(s2_val, 32) and stores it back into acc on the next rising clock edge. Because each addition depends on the previous cycle's acc value, the dependency distance is 1 cycle. In my 3-stage design, the 32-bit addition completes in one cycle, so no RAW hazard occurs. However, if the accumulator adder itself were split into K ≥ 2 stages to increase pipeline depth, a new product arriving every cycle would read an old acc value K − 1 cycles before the previous sum finishes. For my conv2d layer (N = 75 MACs per output), handling this would require either stalling K − 1 cycles between MACs (increasing cycles per output from 75 to 75 × K and cutting throughput by K×), or interleaving K independent output channels. Because conv2d has M = 32 output channels, interleaving can hide the hazard only when K ≤ 32; if K > 32, stalls would still be required.
 
 2. Back-Pressure / Output-Overwrite Control Hazard (stall):
-In OUTPUT_STAGE, when s2_valid = 1 and s2_last = 1, the finished result is captured into mo_data and mo_valid is set to 1. If the previous result has not yet been accepted by the downstream AXI-FIFO (mo_valid = 1 and MO_AXIS_TREADY = 0), advancing the pipeline would overwrite mo_data or corrupt acc. In piped_mac.vhd, I prevent this with a global stall signal (stall = mo_valid and not MO_AXIS_TREADY), which deasserts SD_AXIS_TREADY and freezes all pipeline registers simultaneously. For conv2d, one output is produced every 76 cycles (1 bias + 75 MACs), so this hazard only degrades throughput if the downstream receiver stalls for more than 76 cycles (or in a hypothetical layer with very short accumulation length N ≤ 2 where TLAST pulses arrive back-to-back faster than the receiver can drain mo_data).
+When s2_valid = 1 and s2_last = 1, the finished result is captured into mo_data and mo_valid is set to 1. If the downstream receiver is not ready to accept the previous result (mo_valid = 1 and MO_AXIS_TREADY = 0), letting the pipeline advance would overwrite mo_data or corrupt acc. In piped_mac.vhd, I prevent this with stall = mo_valid and not MO_AXIS_TREADY, which lowers SD_AXIS_TREADY and holds all pipeline registers. For conv2d, one output is produced every 76 cycles (1 bias + 75 MACs), so this hazard only reduces throughput if the receiver stalls for more than 76 cycles, or in a layer with very few MACs per output (N ≤ 2) where TLAST arrives faster than the receiver can read mo_data.
 
 ---
 
-## 5. ZedBoard System Integration & Testing (`[TODO: Add ZedBoard Serial Output & ILA Screenshot]`)
+## 5. ZedBoard System Integration & Testing (`[TODO: Physical ZedBoard Results]`)
 
-- **[TODO — Physical ZedBoard Required]**:
-  - `5.6`: Insert readable Vivado ILA screenshot showing `MO_AXIS_TDATA == 0x00000006` (Team 06) from the `TEAM` test in `main.cpp`.
-  - `5.7`: Add ZedBoard serial output (`T1, T2, T4, T5a, T5b, TEAM, T7` PASS + us timings), testing strategy summary, and design status table.
+### 5.6 Vivado ILA Screenshot (Team 06 = `0x00000006`)
+- **[TODO — Physical ZedBoard Required]**: Insert readable Vivado ILA screenshot triggered on `MO_AXIS_TDATA == 0x00000006` from the `TEAM` test in `main.cpp`.
+
+### 5.7 Software Testing Strategy, Comprehensiveness Argument, and Design Status Table
+- **[TODO — Physical ZedBoard Required]**: Run `main.cpp` on the ZedBoard, paste serial PASS/us timing results (`T1, T2, T4, T5a, T5b, TEAM, T7`), and fill final ZedBoard verification status.
