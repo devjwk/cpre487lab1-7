@@ -4,7 +4,7 @@
 
 #include "Types.h"
 
-#ifdef ZEDBOARD
+#if defined(ZEDBOARD) && defined(USE_LAB5_FIFO)
 #include "xil_io.h"
 #include "xllfifo_hw.h"
 #include "xparameters.h"
@@ -24,7 +24,7 @@ inline i32 macField(ui32 word, int pos, int bits) {
     return (static_cast<i32>((word >> pos) & ((1u << bits) - 1)) ^ signBit) - signBit;
 }
 
-#ifdef ZEDBOARD
+#if defined(ZEDBOARD) && defined(USE_LAB5_FIFO)
 
 // 보드: FIFO로 word들을 보내고 MAC 결과 1개를 받음
 inline i32 macSend(const ui32* words, std::size_t n) {
