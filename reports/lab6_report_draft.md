@@ -1,100 +1,51 @@
-# CprE 487/587 – Lab 6 Report Draft (Team 06 – Jongwoo Kim)
+# CprE 4870/5870 – Lab 6 Report (Team 06 – Jongwoo Kim)
 
----
+## 3.1 Tiling and Memory Access Optimization
 
-## 3.1 Tiling & Memory Access Optimization
+### 3.1.1 ZedBoard (Zynq-7020 Dual-Core ARM Cortex-A9) Cache Sizes
+- **L1 Instruction Cache**: 32 KB per core (4-way set-associative, 32-byte cache line)
+- **L1 Data Cache**: 32 KB per core (4-way set-associative, 32-byte cache line)
+- **L2 Unified Cache**: 512 KB shared (8-way set-associative, 32-byte cache line)
+- **External Memory**: 512 MB DDR3
 
-### 3.1.1 Identify Cache Sizes of the ZedBoard (Zynq-7020 Dual-Core ARM Cortex-A9)
-
-| Cache Level | Size | Notes |
-| :--- | :---: | :--- |
-| **L1 Data Cache (L1D)** | **32 KB** (per core) | 4-way set-associative, 32-byte cache line |
-| **L1 Instruction Cache (L1I)** | **32 KB** (per core) | 4-way set-associative, 32-byte cache line |
-| **L2 Cache** | **512 KB** (shared) | 8-way set-associative, unified, shared across both Cortex-A9 cores |
-| **L3 Cache** | **None (0 KB)** | ZedBoard Zynq-7020 does not have an L3 cache (misses go to 512 MB DDR3) |
-
-*Table 1. ZedBoard (Zynq-7020 ARM Cortex-A9) Cache Hierarchy*
-
----
-
-### 3.1.2 Identify & Reorder Memory Accesses (Speedup + 3 Access Pattern Plots)
-
-From Lab 2 profiling, **Conv2 (`conv2d_1`, $60\times60\times32 \rightarrow 56\times56\times32$, $5\times5$ kernel, $80.28\text{M MACs}$)** dominates total inference runtime.
-
-- **Naive Access Pattern (`p, q, m, r, s, c`)**:
-  - Weights are stored in `(R, S, C, M)` row-major order, so incrementing the innermost input channel `c` jumps by **stride $+M$ (`+32` elements)** on every iteration. This causes frequent L1 cache misses and wastes spatial locality.
-- **Cache-Optimized Loop Reordering (`p, q, r, s, c, m`)**:
-  - Moving output channel `m` to the innermost loop converts weight reads to **sequential unit-stride (`+1`)** accesses, keeps each input activation element loaded in a CPU register for **32× temporal reuse** across all 32 output channels, and accumulates the 32 output channels sequentially in L1 cache.
-- **Measured Speedup (ISU Lab x86 PC, `lab6/lab6_benchmark_results.csv`)**:
-  - **Naive Baseline**: `144.701 ms/img` (`6.91 img/s`, `1.00×`)
-  - **Reordered (`m` innermost)**: `26.981 ms/img` (`37.06 img/s`, **`5.36×` speedup**)
-  - *(Insert Figure 1: `lab6/lab6_memory_access_patterns.png` — Weight, Input, and Output Access Patterns for Conv2)*
-  - **[TODO]** Add 100-inference averaged profiling numbers on the ZedBoard for before vs. after loop reordering.
-
-**Why the 3 Plots Demonstrate Optimal Cache Coherency**:
-1. **Weight Plot**: Slope drops from $+32$ per step (red) to $+1$ per step (green), ensuring every 64-byte cache line fetch is 100% utilized before eviction.
-2. **Input Plot**: Flat staircase (blue) shows each input scalar is fetched once and reused 32 consecutive times from a register.
-3. **Output Plot**: Tight sawtooth over `[0..31]` (orange) keeps the active 32-element output vector hot in L1 cache with unit-stride writes.
-
----
+### 3.1.2 Identify and Reorder Memory Accesses
+- Bottleneck layer: **Conv2** (`60×60×32` input, `5×5×32×32` weights, `56×56×32` output, `80.28M MACs`).
+- Reordered loop order from `(p, q, m, r, s, c)` to `(p, q, r, s, c, m)` so output channel `m` is innermost (unit-stride weight and output access, register-reused input).
+- **ZedBoard (10-iter avg)**: `2,270.400 ms` → `2,197.700 ms` (**`1.033×`**).
+- **Lab Linux PC (100-iter avg)**: `144.701 ms` → `26.981 ms` (**`5.36×`**).
+- Figure 1: `lab6/lab6_memory_access_patterns.png`.
 
 ### 3.1.3 Cache Tiling (Block Sizes 2, 4, 8, 16, 32)
+Verified against golden output on ZedBoard (Cosine Similarity `100%`, max error `8.57e-8`):
 
-| Implementation / Block Size | x86 Latency (ms/img) | x86 Speedup vs. Naive | x86 Throughput (img/s) | ZedBoard Latency (ms) |
+| Implementation / Block Size | ZedBoard (ms) | ZedBoard Speedup | Lab Linux (ms) | Lab Linux Speedup |
 | :--- | :---: | :---: | :---: | :---: |
-| Naive Baseline | 144.701 | 1.00× | 6.91 | `[TODO]` |
-| Reordered (No Tiling) | 26.981 | 5.36× | 37.06 | `[TODO]` |
-| Tile 2 | 235.512 | 0.61× | 4.25 | `[TODO]` |
-| Tile 4 | 83.190 | 1.74× | 12.02 | `[TODO]` |
-| Tile 8 | 52.573 | 2.75× | 19.02 | `[TODO]` |
-| Tile 16 | 32.644 | 4.43× | 30.63 | `[TODO]` |
-| **Tile 32 (Optimal)** | **27.385** | **5.28×** | **36.52** | `[TODO]` |
+| Naive `(p,q,m,r,s,c)` | 2,270.400 | 1.000× | 144.701 | 1.00× |
+| Reordered (`m` inner) | 2,197.700 | 1.033× | 26.981 | 5.36× |
+| Tiled — Block Size 2 | 4,578.000 | 0.496× | 235.512 | 0.61× |
+| Tiled — Block Size 4 | 2,890.100 | 0.786× | 83.190 | 1.74× |
+| Tiled — Block Size 8 | 2,406.200 | 0.944× | 52.573 | 2.75× |
+| Tiled — Block Size 16 | 2,176.900 | 1.043× | 32.644 | 4.43× |
+| **Tiled — Block Size 32 (Best Tile)** | **2,121.500** | **1.070×** | **27.385** | **5.28×** |
 
-*Table 2. Single-Image Inference Latency vs. Tiling Block Size (`lab6/lab6_tiling_latency.png`)*
+- Figure 2: `lab6/lab6_tiling_latency.png` (dual-panel ZedBoard vs. Lab Linux PC).
+- Optimal tile size: **Block Size 32** on both platforms (`2,121.500 ms` / `1.070×` on ZedBoard, beating un-tiled reordered `2,197.700 ms` due to the smaller 32 KB L1D cache; `27.385 ms` / `5.28×` on Lab Linux PC).
 
-- **Optimal Block Size & Explanation**: **Tile 32** was optimal among all tested block sizes (`27.385 ms`, `5.28×` speedup over Naive). Very small tiles (`Tile 2: 235.5 ms`, `Tile 4: 83.2 ms`) were slower than the naive baseline because splitting into 9 nested loops introduces heavy loop-control, index arithmetic, and `std::min` boundary-check overhead that far outweighs cache reuse gains. At `Tile 32`, the tile matches the full output channel width (`M = 32`), minimizing loop overhead while keeping the active working set inside L1 cache.
+## 3.2 Multi-threading (Lab Linux Computer Only)
+- Implemented using C++ `std::thread` partitioning output rows `p` across threads.
+- 100-iter avg (Lab Linux PC): `1T: 26.097 ms`, `2T: 14.234 ms`, **`4T: 8.211 ms (17.62×)`**, `8T: 9.737 ms`, `16T: 11.831 ms`, `32T: 12.128 ms`, `64T: 15.455 ms`.
+- Optimal thread count: **4 threads** (matches 4 physical CPU cores; beyond 4 threads, per-layer `std::thread` creation/join overhead and context switching degrade latency).
+- Figure 3: `lab6/lab6_threading_latency.png`.
 
----
+## 3.3 SIMD Optimization and Assembly Analysis (Lab Linux PC, `-O3`, 100-Iter Avg)
 
-## 3.2 Multi-threading (Lab x86 Machine Only)
+| Configuration / Flag | `computeSIMD` (ms) | Speedup vs. No SIMD | 4 Threads (ms) | Key Assembly Instructions |
+| :--- | :---: | :---: | :---: | :--- |
+| No SIMD (`-fno-tree-vectorize`) | 51.114 | 1.00× | 15.545 | `mulss`, `addss` (scalar) |
+| SSE2 (`-msse2`) | 25.214 | 2.03× | 8.558 | `mulps`, `addps` (128-bit `xmm`) |
+| **AVX (`-mavx`)** | **20.774** | **2.46×** | **7.263** | `vmulps`, `vaddps` (256-bit `ymm`) |
+| Native (`-march=native`) | 20.663 | 2.47× | 7.292 | `vfmadd213ps` (256-bit FMA `ymm`) |
 
-### 3.2.1 & 3.2.2 Thread Scaling (`1, 2, 4, 8, 16, 32, 64` Threads) + Optimal Thread Count
-
-I parallelized the outer output-row dimension (`p`) of convolutional layers using C++ `std::thread`, assigning disjoint output rows to each thread to avoid lock contention or false sharing.
-
-| Threads (`std::thread`) | Latency (ms/img) | Speedup vs. Naive | Throughput (img/s) |
-| :---: | :---: | :---: | :---: |
-| 1 | 26.097 | 5.54× | 38.32 |
-| 2 | 14.234 | 10.17× | 70.26 |
-| **4 (Optimal)** | **8.211** | **17.62×** | **121.78** |
-| 8 | 9.737 | 14.86× | 102.70 |
-| 16 | 11.831 | 12.23× | 84.52 |
-| 32 | 12.128 | 11.93× | 82.45 |
-| 64 | 15.455 | 9.36× | 64.71 |
-
-*Table 3. Inference Latency vs. Number of Threads (`lab6/lab6_threading_latency.png`)*
-
-- **Optimal Thread Count & Analysis**: **4 threads** achieved the lowest latency of **`8.211 ms/img` (`17.62×` speedup, `121.78 img/s`)**. Beyond 4 threads (`8` to `64` threads), latency degraded from `9.74 ms` to `15.45 ms`. Because threads are spawned and joined on every layer and each layer runs in only a few milliseconds, OS thread creation/synchronization overhead, cache contention, and diminishing per-thread work outweigh additional parallelism past 4 threads.
-
----
-
-## 3.3 SIMD Optimization
-
-| Compiler / SIMD Configuration | x86 Latency (ms/img) | Speedup vs. Naive | Notes |
-| :--- | :---: | :---: | :--- |
-| No SIMD (`-O3`, Reordered) | 26.981 | 5.36× | Scalar unit-stride baseline |
-| SIMD Auto-Vectorized (`-O3`, `computeSIMD`) | **25.062** | **5.77×** | Vectorized `m` innermost loop |
-| `-msse2` | `[TODO]` | `[TODO]` | Run with explicit `-msse2` & `ASM=true` |
-| `-mavx` | `[TODO]` | `[TODO]` | Run with explicit `-mavx` & `ASM=true` |
-| `-march=native` | `[TODO]` | `[TODO]` | Run with explicit `-march=native` & `ASM=true` |
-| ZedBoard ARM NEON | `[TODO]` | `[TODO]` | Test `-mfpu=neon` in Vitis on ZedBoard |
-
-- **[TODO]** Generate assembly snippets (`make ASM=true`) showing scalar (`mulss`/`addss`) vs. vector (`vmulps`/`vaddps` or `vfmadd231ps`) instructions for each SIMD flag and include them here.
-
----
-
-## 3.4 Need for Speed (Best Combined Result vs. Lab 1 TensorFlow)
-
-- **Best Combined x86 Performance (Unit-Stride Reordering + SIMD + 4 Threads)**: **`8.211 ms/img`** (**`121.78 img/s`**, **`17.62×` speedup** over Naive C++).
-- **Comparison with Lab 1 TensorFlow**: TensorFlow on the lab machine uses highly tuned BLAS/oneDNN kernels (`im2col` + AVX2/FMA GEMM + persistent thread pools), typically achieving ~2–3 ms/img on Conv2/full inference. Our C++ implementation closes most of the gap from `144.7 ms` down to `8.21 ms` through cache locality and 4-thread parallelism; remaining overhead comes from per-layer thread spawn/join (no thread pool) and absence of explicit AVX2 FMA intrinsics.
-- **[TODO]** Run a 100-image batch average on the lab machine to report official competition latency & throughput.
+## 3.4 Need for Speed (Combined Best Implementation vs. TensorFlow)
+- **Best Latency (100-image avg)**: **`7.263 ms/img`** (`-mavx` + 4 threads, **`20.06×`** speedup over `145.681 ms` naive baseline; `7.292 ms/img` / `19.69×` with `-march=native` + 4 threads).
+- **Best Throughput**: **`137.68 inferences/second`** (`137.14 img/s` with `-march=native`).
