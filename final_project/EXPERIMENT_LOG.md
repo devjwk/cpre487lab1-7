@@ -25,7 +25,21 @@ Every hardware/software iteration is tracked below with identical test images (`
   - `655.0 ms` FPGA Conv vs `655.1 ms` ideal floor (`99.98%` compute efficiency at 50 MHz).
   - Identified bottlenecks for Term Project: (1) 50 MHz PL clock, (2) 51 ms ARM `std::lround` preprocessing, (3) 48.57% BRAM usage, (4) wasted MAC cycles on ReLU-zero activations.
 
-### Phase 1 — Sparsity & Compression Profiling (In Progress)
+### Phase 1 — Sparsity & Compression Profiling (COMPLETE — 2026-11-30, Lab Linux i7-12700, 1,000 Val Images)
 - Tool: `final_project/analysis/profile_sparsity.cpp`
-- Output: `final_project/analysis/sparsity_profile.csv`
-- Goal: Measure exact per-layer zero-point activation sparsity, weight sparsity, RLE/Bitmask compression ratio, and theoretical cycle reduction before modifying RTL.
+- Output: `final_project/analysis/sparsity_profile.csv`, `final_project/docs/fig1_sparsity_compression.png`
+- **Official 1,000-Image Results**:
+
+| Layer | Raw Input (KB) | MACs (M) | Input Zero (`== zi`) | Weight Zero (`== 0`) | Zero-Run RLE | 1-bit Bitmask |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Conv1 | 12.00 | 8.64 | 2.53% | 1.08% | 1.00× | 0.91× |
+| Conv2 | 112.50 | 80.28 | **72.26%** | 2.55% | **2.51×** | **2.49×** |
+| Conv3 | 24.50 | 12.46 | **80.52%** | 3.04% | **3.45×** | **3.15×** |
+| Conv4 | 42.25 | 21.23 | **81.90%** | 2.34% | **3.56×** | **3.29×** |
+| Conv5 | 9.00 | 3.69 | **75.71%** | 2.27% | **2.68×** | **2.73×** |
+| Conv6 | 6.25 | 4.72 | **72.14%** | 2.50% | **2.54×** | **2.48×** |
+
+- **Key Takeaway**:
+  - **MAC-weighted activation zero-skipping potential**: **`70.10%`** of all Conv MACs → **`3.35×` ideal compute-cycle speedup**.
+  - **Weight sparsity is low (`1.1–3.0%`)**, whereas **ReLU activation sparsity is massive (`72–82%` across Conv2–Conv6)** — proving that **activation zero-skipping & activation compression** (not weight pruning) is the highest-leverage hardware optimization for this model.
+  - Compressing Conv2's peak `112.5 KB` activation buffer by `~2.5×` shrinks peak activation storage to `~45 KB` (cutting activation BRAM footprint roughly in half).
