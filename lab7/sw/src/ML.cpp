@@ -23,6 +23,7 @@
 #include "layers/Softmax.h"
 
 #ifdef ZEDBOARD
+#include <ff.h>
 #include <file_transfer/file_transfer.h>
 #endif
 
@@ -34,15 +35,40 @@ struct QuantParams {
     i32 zi;
 };
 
-static std::map<std::string, QuantParams> loadQuantizationParams(const Path& csvPath) {
-    std::ifstream file(csvPath);
-    if (!file.is_open()) {
-        throw std::runtime_error("Failed to open quantization.csv: " + csvPath);
+static std::string readTextFile(const Path& path) {
+#ifdef ZEDBOARD
+    FIL file;
+    if (f_open(&file, path.c_str(), FA_READ) != FR_OK) {
+        throw std::runtime_error("Failed to open text file on SD: " + std::string(path.c_str()));
     }
+    const FSIZE_t sz = f_size(&file);
+    std::string content(static_cast<std::size_t>(sz), '\0');
+    UINT bytesRead = 0;
+    if (f_read(&file, &content[0], static_cast<UINT>(sz), &bytesRead) != FR_OK) {
+        f_close(&file);
+        throw std::runtime_error("Failed to read text file on SD: " + std::string(path.c_str()));
+    }
+    f_close(&file);
+    content.resize(bytesRead);
+    return content;
+#else
+    std::ifstream file(path.c_str());
+    if (!file.is_open()) {
+        throw std::runtime_error("Failed to open quantization.csv: " + std::string(path.c_str()));
+    }
+    std::ostringstream oss;
+    oss << file.rdbuf();
+    return oss.str();
+#endif
+}
+
+static std::map<std::string, QuantParams> loadQuantizationParams(const Path& csvPath) {
+    std::istringstream file(readTextFile(csvPath));
     std::map<std::string, QuantParams> params;
     std::string line;
     std::getline(file, line); // header: layer,Si,Sw,Sb,zi
     while (std::getline(file, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
         if (line.empty()) continue;
         std::stringstream ss(line);
         std::string name, siStr, swStr, sbStr, ziStr;
