@@ -1,0 +1,21 @@
+Signal / Register,Offset,Width,Origin,Function
+conv_idle (MLP_CTRLA[0]),0x00,1,PS / conv_config,1=idle/reset; 0=start index_gen; auto-sets 1 on conv_complete
+conv_complete,internal,1,output_storage,Asserted 1 cycle after final BRAM write latches
+swap_filters (CTRLB[0]),0x04,1,PS / AXI-Lite,Swaps 4 double-buffered Filter BRAM banks for ping-pong DMA
+swap_activations (CTRLB[1]),0x04,1,PS / AXI-Lite,Swaps Activation Bank 0 and Bank 1 (Input <-> Output)
+max_pooling (CTRLB[2]),0x04,1,PS / AXI-Lite,Enables on-the-fly 2x2 MaxPooling in output_storage
+relu (CTRLB[3]),0x04,1,PS / AXI-Lite,Enables ReLU clamping in dequantization
+filter_w,0x0C,12,PS / AXI-Lite,Filter width (FW)
+filter_h,0x10,12,PS / AXI-Lite,Filter height (FH)
+filter_c,0x14,12,PS / AXI-Lite,Input channels (FC)
+output_w,0x18,12,PS / AXI-Lite,Unpooled output width (OW)
+output_h,0x1C,12,PS / AXI-Lite,Unpooled output height (OH)
+input_end_diff_fw,0x20,17,PS / AXI-Lite,Signed jump offset 1 - FW + IW
+input_end_diff_fh,0x24,17,PS / AXI-Lite,Signed jump offset diff_fw - IW*FH + IW*IH
+input_end_diff_fc,0x28,17,PS / AXI-Lite,Signed jump offset diff_fh - IW*IH*FC + 1
+input_end_diff_ow,0x2C,17,PS / AXI-Lite,Signed jump offset diff_fc + (FW - 1)
+output_elements_per_channel,0x30,17,PS / AXI-Lite,Channel stride in Output BRAM (OW*OH or OW*OH/4)
+output_initial_offset,0x34,17,PS / AXI-Lite,Starting byte offset for 4-channel tile pass
+mac0_bias..mac3_bias,0x38-0x44,32 ea,PS / AXI-Lite,Pre-folded biases (b_q - zi*sum(w_q))
+q_scale,0x48,32,PS / AXI-Lite,Unsigned Q32 fixed-point requantization scale
+q_zero,0x4C,8,PS / AXI-Lite,Next-layer signed int8 zero point

@@ -81,18 +81,25 @@ I implemented all four required VHDL modules in `lab7/lab7_template/hdl/`:
 
 ---
 
-### 4.5 Benchmark Your Design (`[TODO: Fill ZedBoard HW Measurements]`)
+### 4.5 Benchmark Your Design (ZedBoard Measured Results @ 50 MHz)
 
-| Implementation | Platform | Latency (ms/img) | Throughput (img/s) | Top-1 Accuracy (%) | Speedup vs. Lab 2 ZedBoard |
+| Implementation | Platform | Latency (ms/img) | Throughput (img/s) | Top-1 / Top-10 Accuracy | Speedup vs. Lab 2 ZedBoard |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| Lab 1 TensorFlow | Lab x86 PC | `[TODO]` | `[TODO]` | ~24% | — |
-| Lab 2 FP32 C++ | ZedBoard ARM | 2,175.87 | 0.46 | `[TODO]` | 1.00× |
-| Lab 4 INT8 C++ | ZedBoard ARM | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` |
-| Lab 5 8-bit Piped MAC (FIFO) | ZedBoard FPGA | `[TODO]` | `[TODO]` | `[TODO]` | `[TODO]` |
-| Lab 6 Optimized (4T + SIMD) | Lab x86 PC | 8.21 | 121.78 | `[TODO]` | — |
-| **Lab 7 Custom Accelerator** | **ZedBoard FPGA** | **`[TODO]`** | **`[TODO]`** | **`[TODO]`** | **`[TODO]`** |
+| Lab 1 TensorFlow | Lab Linux x86 | ~3–5 | ~200–330 | 23.2% / 60.7% | — |
+| Lab 2 FP32 C++ | ZedBoard ARM | 2,175.87 | 0.46 | 23.2% / 60.7% | 1.00× |
+| Lab 4 FP32 C++ | Lab Linux x86 | 145.37 | 6.88 | 23.2% / 60.7% | — |
+| Lab 4 INT8 C++ | Lab Linux x86 | 120.08 | 8.33 | 24.2% / 60.9% | — |
+| Lab 4/5 INT8 C++ | ZedBoard ARM | 1,372.33 | 0.73 | 24.2% / 60.9% | 1.59× |
+| Lab 5 8-bit Piped MAC (FIFO) | ZedBoard FPGA | 29,033.70 | 0.034 | 24.2% / 60.9% | 0.075× |
+| Lab 6 Tiled-32 FP32 | ZedBoard ARM | 2,121.50 | 0.47 | 23.2% / 60.7% | 1.03× |
+| Lab 6 4T + AVX FP32 | Lab Linux x86 | 7.263 | 137.68 | 23.2% / 60.7% | — |
+| **Lab 7 Custom Accelerator** | **ZedBoard FPGA** | **719.00** | **1.39** | **23.8% / 59.3%** | **3.03× (40.4× vs Lab 5)** |
 
-- **[TODO]** Generate Bitstream & export `.xsa`, integrate `MLP.h` CDMA driver in C++, run full inference on ZedBoard, fill Table 2 + comparison plot, and post fastest HW inference time to the class MS Teams channel.
+- **ZedBoard Breakdown (3-Image Average, 50 MHz PL Clock)**:
+  - Input Quantize + HWC→CHW (ARM): `51.0 ms` (`7.1%`)
+  - Conv1–Conv6 + Fused MaxPool1–3 (FPGA): **`655.0 ms`** (`91.1%`, `99.98%` of `655.1 ms` ideal compute floor!)
+  - Flatten + Dense1–2 + Softmax (ARM): `13.0 ms` (`1.8%`)
+  - **Post-Implementation PPA**: `WNS = +4.035 ns (Fmax = 62.64 MHz)`, `4,275 LUTs (8.04%)`, `4,226 FFs (3.97%)`, `68 BRAM (48.57%)`, `4 DSPs (1.82%)`, `1.694 W` total on-chip power.
 
 ---
 
