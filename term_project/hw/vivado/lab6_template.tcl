@@ -149,6 +149,7 @@ set files [list \
  [file normalize "${origin_dir}/../hdl/conv_accelerator_wrapper.vhd" ]\
  [file normalize "${origin_dir}/../hdl/bram_mux.vhd" ]\
  [file normalize "${origin_dir}/../hdl/bram_read_delay.vhd" ]\
+ [file normalize "${origin_dir}/../hdl/bitmask_bram.vhd" ]\
 ]
 set imported_files [add_files -fileset sources_1 $files]
 
@@ -209,6 +210,10 @@ set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
 set_property -name "file_type" -value "VHDL" -objects $file_obj
 
 set file "bram_read_delay.vhd"
+set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
+set_property -name "file_type" -value "VHDL" -objects $file_obj
+
+set file "bitmask_bram.vhd"
 set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
 set_property -name "file_type" -value "VHDL" -objects $file_obj
 
