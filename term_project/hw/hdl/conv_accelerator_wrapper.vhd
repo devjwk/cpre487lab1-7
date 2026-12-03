@@ -187,7 +187,16 @@ architecture Behavioral of conv_accelerator_wrapper is
     signal s_mac3_bias : std_logic_vector(31 downto 0);
     signal s_q_scale : std_logic_vector(MAC_OUTPUT_DATA_WIDTH-1 downto 0);
     signal s_q_zero : std_logic_vector(MAC_DATA_WIDTH-1 downto 0);
+
+    -- [Iter2 v1] Added: Internal signals connecting conv_config <-> conv_accelerator (no wrapper port changes!)
+    signal s_swap_activations : std_logic;
+    signal s_in_zero_point : std_logic_vector(MAC_DATA_WIDTH-1 downto 0);
+    signal s_skip_enable : std_logic;
+    signal s_skipped_steps : std_logic_vector(31 downto 0);
+    signal s_executed_steps : std_logic_vector(31 downto 0);
 begin
+
+    swap_activations <= s_swap_activations;
 
     s_reset <= not S_AXI_LITE_ARESETN;
     s_clk <= S_AXI_LITE_ACLK;
@@ -231,7 +240,8 @@ begin
             -- Configuration signals
             conv_idle => s_conv_idle,
             accelerator_controls_activation_bram => accelerator_controls_activation_bram,
-            swap_activations => swap_activations,
+            -- [Iter2 v1] Changed: Route swap_activations through internal signal so bitmask_bram shares it
+            swap_activations => s_swap_activations,
             swap_filters => swap_filters,
             relu => s_relu,
             max_pooling => s_max_pooling,
@@ -252,6 +262,12 @@ begin
             mac3_bias => s_mac3_bias,
             q_scale => s_q_scale,
             q_zero => s_q_zero,
+
+            -- [Iter2 v1] Added: Zero-skipping config & HW skip counters
+            in_zero_point => s_in_zero_point,
+            skip_enable => s_skip_enable,
+            skipped_steps => s_skipped_steps,
+            executed_steps => s_executed_steps,
             
             conv_complete => s_conv_complete
         );
@@ -290,6 +306,13 @@ begin
             mac3_bias => s_mac3_bias,
             q_scale => s_q_scale,
             q_zero => s_q_zero,
+
+            -- [Iter2 v1] Added: Connect zero-skipping signals & counters
+            swap_activations => s_swap_activations,
+            in_zero_point => s_in_zero_point,
+            skip_enable => s_skip_enable,
+            skipped_steps => s_skipped_steps,
+            executed_steps => s_executed_steps,
 
             BRAM_INPUT_addr => BRAM_INPUT_addr,
             BRAM_INPUT_din => BRAM_INPUT_din,

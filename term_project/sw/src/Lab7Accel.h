@@ -29,14 +29,17 @@ struct PackedConvLayer {
 
     ui32 qScale = 0;
     i8 qZero = 0;
+    // [Iter2 v1] Added: Input zero-point (zi) & raw bias for lossless HW (in_q - zi)*w_q zero-skipping
+    i8 inZero = 0;
 
     ui32 filterBytesRaw = 0;
     ui32 filterBytesAligned = 0; // Rounded up to 4-byte multiple for 32-bit AXI CDMA
 
     // filters[m] holds [FC][FH][FW] int8 weights for output channel m
     std::vector<std::vector<i8>> filters;
-    // effBias[m] = bias_q[m] - zi * sum_{c,fh,fw}(w_q[m,c,fh,fw])
+    // effBias[m] = bias_q[m] - zi * sum(w_q) [v0 dense]; rawBias[m] = bias_q[m] [v1 zero-skip]
     std::vector<i32> effBias;
+    std::vector<i32> rawBias;
 };
 
 struct Lab7QuantInfo {
@@ -82,6 +85,7 @@ inline PackedConvLayer packConvLayer(
                              (static_cast<double>(q.si) * static_cast<double>(q.sw));
     p.qScale = static_cast<ui32>(std::llround(realScale * 4294967296.0));
     p.qZero = static_cast<i8>(q.zo);
+    p.inZero = static_cast<i8>(q.zi);
 
     p.filterBytesRaw = p.FC * p.FH * p.FW;
     p.filterBytesAligned = (p.filterBytesRaw + 3U) & ~3U;
@@ -91,6 +95,7 @@ inline PackedConvLayer packConvLayer(
 
     p.filters.resize(p.M);
     p.effBias.resize(p.M);
+    p.rawBias.resize(p.M);
 
     for (ui32 m = 0; m < p.M; ++m) {
         p.filters[m].assign(p.filterBytesAligned, 0);
@@ -106,7 +111,8 @@ inline PackedConvLayer packConvLayer(
                 }
             }
         }
-        p.effBias[m] = bData.get<i32>(m) - (q.zi * wSum);
+        p.rawBias[m] = bData.get<i32>(m);
+        p.effBias[m] = p.rawBias[m] - (q.zi * wSum);
     }
 
     return p;
@@ -170,6 +176,10 @@ inline void runConvPipelineHW(
     // DMA initial quantized image into MLP_INPUTS (Activation Bank 0)
     memcpy_dma_to_bram(MLP_INPUTS, inputChw.data(), static_cast<ui32>(inputChw.size()));
 
+    // [Iter2 v1] Added: Accumulate hardware zero-skipping telemetry across all layers
+    uint64_t totalSkippedSteps = 0;
+    uint64_t totalExecutedSteps = 0;
+
     for (size li = 0; li < layers.size(); ++li) {
         const PackedConvLayer& L = layers[li];
 
@@ -186,6 +196,10 @@ inline void runConvPipelineHW(
         Xil_Out32(MLP_OUTPUT_ELEMENTS_PER_CHANNEL, L.outputElementsPerChannel);
         Xil_Out32(MLP_Q_SCALE, L.qScale);
         Xil_Out32(MLP_Q_ZERO, static_cast<ui32>(static_cast<ui8>(L.qZero)));
+        // [Iter2 v1] Added: Conv1 (li==0) bypasses skip; Conv2-6 enable 1-bit Bitmask zero-skipping
+        const ui32 skipCtrl = ((li > 0) ? MLP_SKIP_CTRL_ENABLE : 0U) |
+                              static_cast<ui32>(static_cast<ui8>(L.inZero));
+        Xil_Out32(MLP_SKIP_CTRL, skipCtrl);
 
         const ui32 baseFlags =
             (L.maxPool ? MLP_CTRLB_MAX_POOLING : 0U) |
@@ -206,10 +220,11 @@ inline void runConvPipelineHW(
                 (swapFlt ? MLP_CTRLB_SWAP_FILTERS : 0U);
             Xil_Out32(MLP_CTRLB, ctrlB);
             Xil_Out32(MLP_OUTPUT_INITIAL_OFFSET, m * L.outputElementsPerChannel);
-            Xil_Out32(MLP_MAC0_BIAS, static_cast<ui32>(L.effBias[m + 0U]));
-            Xil_Out32(MLP_MAC1_BIAS, static_cast<ui32>(L.effBias[m + 1U]));
-            Xil_Out32(MLP_MAC2_BIAS, static_cast<ui32>(L.effBias[m + 2U]));
-            Xil_Out32(MLP_MAC3_BIAS, static_cast<ui32>(L.effBias[m + 3U]));
+            // [Iter2 v1] Changed: Load raw bias_q[m] since conv_mac now computes (in_q - zi) * w_q
+            Xil_Out32(MLP_MAC0_BIAS, static_cast<ui32>(L.rawBias[m + 0U]));
+            Xil_Out32(MLP_MAC1_BIAS, static_cast<ui32>(L.rawBias[m + 1U]));
+            Xil_Out32(MLP_MAC2_BIAS, static_cast<ui32>(L.rawBias[m + 2U]));
+            Xil_Out32(MLP_MAC3_BIAS, static_cast<ui32>(L.rawBias[m + 3U]));
 
             // Launch accelerator for this 4-channel tile
             Xil_Out32(MLP_CTRLA, 0U);
@@ -226,6 +241,10 @@ inline void runConvPipelineHW(
             while ((Xil_In32(MLP_CTRLA) & MLP_CTRLA_CONV_IDLE) == 0U) {
             }
 
+            // [Iter2 v1] Added: Read hardware skip & executed step counters for this 4-PE pass
+            totalSkippedSteps  += static_cast<uint64_t>(Xil_In32(MLP_SKIPPED_STEPS));
+            totalExecutedSteps += static_cast<uint64_t>(Xil_In32(MLP_EXECUTED_STEPS));
+
             if (m + 4U < L.M) {
                 swapFlt ^= 1U;
             }
@@ -237,6 +256,15 @@ inline void runConvPipelineHW(
             Xil_Out32(MLP_CTRLB, (swapAct ? MLP_CTRLB_SWAP_ACTIVATIONS : 0U) |
                                  (swapFlt ? MLP_CTRLB_SWAP_FILTERS : 0U));
         }
+    }
+
+    // [Iter2 v1] Added: Print live hardware zero-skipping telemetry (4 MACs per step)
+    const uint64_t totalSteps = totalSkippedSteps + totalExecutedSteps;
+    if (totalSteps > 0) {
+        const double skipPct = 100.0 * static_cast<double>(totalSkippedSteps) / static_cast<double>(totalSteps);
+        std::cout << "[v1 HW Zero-Skip] Skipped MACs: " << (totalSkippedSteps * 4ULL)
+                  << " / " << (totalSteps * 4ULL)
+                  << " (" << skipPct << "% skipped)\n";
     }
 
     // Read final Conv6+MaxPool3 output (128 * 4 * 4 = 2048 bytes) from MLP_OUTPUTS

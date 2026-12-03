@@ -39,6 +39,14 @@ entity output_storage is
         output_w : in std_logic_vector(DIM_WIDTH-1 downto 0);
         output_h : in std_logic_vector(DIM_WIDTH-1 downto 0);
         initial_offset : in std_logic_vector(ADDR_WIDTH-1 downto 0);
+
+        -- [Iter2 v1] Added: Output zero-point and 1-bit Bitmask BRAM RMW interface
+        q_zero : in std_logic_vector(DATA_WIDTH-1 downto 0) := (others => '0');
+        MASK_addr : out std_logic_vector(ADDR_WIDTH-6 downto 0);
+        MASK_din  : out std_logic_vector(31 downto 0);
+        MASK_dout : in  std_logic_vector(31 downto 0) := (others => '0');
+        MASK_en   : out std_logic;
+        MASK_we   : out std_logic;
         
         conv_complete : out std_logic;
         conv_idle : in std_logic;
@@ -66,6 +74,9 @@ architecture Behavioral of output_storage is
     signal r_word_addr    : std_logic_vector(31 downto 0);
     signal r_is_final     : std_logic;
     signal r_complete     : std_logic;
+    -- [Iter2 v1] Added: Bitmask word address and bit index latched alongside BRAM RMW
+    signal r_mask_word_addr : std_logic_vector(ADDR_WIDTH-6 downto 0);
+    signal r_mask_bit_idx   : unsigned(4 downto 0);
 
 begin
 
@@ -86,6 +97,8 @@ begin
         variable v_write_byte   : signed(DATA_WIDTH-1 downto 0);
         variable v_tid_int      : integer;
         variable v_lane_int     : integer;
+        -- [Iter2 v1] Added: Temporary 32-bit word for bitmask read-modify-write
+        variable v_mask_word    : std_logic_vector(31 downto 0);
     begin
         if rising_edge(clk) then
             if (rst = '1' or conv_idle = '1') then
@@ -101,15 +114,23 @@ begin
                 r_word_addr     <= (others => '0');
                 r_is_final      <= '0';
                 r_complete      <= '0';
+                r_mask_word_addr <= (others => '0');
+                r_mask_bit_idx   <= (others => '0');
                 BRAM_en         <= '0';
                 BRAM_we         <= (others => '0');
                 BRAM_addr       <= (others => '0');
                 BRAM_din        <= (others => '0');
+                MASK_en         <= '0';
+                MASK_we         <= '0';
+                MASK_addr       <= (others => '0');
+                MASK_din        <= (others => '0');
             else
                 case r_state is
                     when ST_IDLE =>
                         BRAM_en <= '0';
                         BRAM_we <= (others => '0');
+                        MASK_en <= '0';
+                        MASK_we <= '0';
 
                         if (r_is_final = '1') then
                             -- Previous cycle's ST_WRITE has now been latched by BRAM on this rising edge!
@@ -158,6 +179,13 @@ begin
                             BRAM_addr <= v_word_addr;
                             BRAM_en   <= '1';
                             BRAM_we   <= "0000";
+
+                            -- [Iter2 v1] Added: Issue parallel Bitmask BRAM read in the same cycle (0 extra cycles)
+                            r_mask_word_addr <= std_logic_vector(v_total_addr(ADDR_WIDTH-1 downto 5));
+                            r_mask_bit_idx   <= v_total_addr(4 downto 0);
+                            MASK_addr        <= std_logic_vector(v_total_addr(ADDR_WIDTH-1 downto 5));
+                            MASK_en          <= '1';
+                            MASK_we          <= '0';
                             r_state   <= ST_READ_WAIT;
                         end if;
 
@@ -165,6 +193,8 @@ begin
                         -- Wait 1 cycle for BRAM synchronous read data to appear on BRAM_dout
                         BRAM_en <= '0';
                         BRAM_we <= "0000";
+                        MASK_en <= '0';
+                        MASK_we <= '0';
                         r_state <= ST_WRITE;
 
                     when ST_WRITE =>
@@ -185,6 +215,18 @@ begin
                         BRAM_din  <= v_new_word;
                         BRAM_en   <= '1';
                         BRAM_we   <= "1111";
+
+                        -- [Iter2 v1] Added: Update 1-bit non-zero mask (1 if final pooled byte /= q_zero, else 0)
+                        v_mask_word := MASK_dout;
+                        if (v_write_byte /= signed(q_zero)) then
+                            v_mask_word(to_integer(r_mask_bit_idx)) := '1';
+                        else
+                            v_mask_word(to_integer(r_mask_bit_idx)) := '0';
+                        end if;
+                        MASK_addr <= r_mask_word_addr;
+                        MASK_din  <= v_mask_word;
+                        MASK_en   <= '1';
+                        MASK_we   <= '1';
 
                         -- Advance pixel coordinates after 4th channel (TID = 3)
                         if (to_integer(r_tid) = 3) then

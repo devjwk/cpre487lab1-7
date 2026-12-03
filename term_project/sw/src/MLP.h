@@ -26,7 +26,9 @@ using namespace ML;
 #define MLP_CTRLB_SWAP_ACTIVATIONS      (1 << 1)
 #define MLP_CTRLB_MAX_POOLING           (1 << 2)
 #define MLP_CTRLB_RELU                  (1 << 3)
-// #define MLP_RESERVED                   (MLP_CONV_BASEADDR + 0x08)
+// [Iter2 v1] Added: Zero-skipping control reg (0x08) & read-only HW counters (0x50, 0x54)
+#define MLP_SKIP_CTRL                   (MLP_CONV_BASEADDR + 0x08)
+#define MLP_SKIP_CTRL_ENABLE            (1 << 8)
 #define MLP_FILTER_W                    (MLP_CONV_BASEADDR + 0x0C)
 #define MLP_FILTER_H                    (MLP_CONV_BASEADDR + 0x10)
 #define MLP_FILTER_C                    (MLP_CONV_BASEADDR + 0x14)
@@ -44,6 +46,9 @@ using namespace ML;
 #define MLP_MAC3_BIAS                   (MLP_CONV_BASEADDR + 0x44)
 #define MLP_Q_SCALE                     (MLP_CONV_BASEADDR + 0x48)
 #define MLP_Q_ZERO                      (MLP_CONV_BASEADDR + 0x4C)
+// [Iter2 v1] Added: Hardware zero-skipping performance counters (Read-Only)
+#define MLP_SKIPPED_STEPS               (MLP_CONV_BASEADDR + 0x50)
+#define MLP_EXECUTED_STEPS              (MLP_CONV_BASEADDR + 0x54)
 
 static inline void memcpy_dma_start(void* dest, const void* src, ui32 len) {
     // std::cout << "MEMCPY FROM " << src << " TO " << dest << " OF LENGTH " << len << '\n';

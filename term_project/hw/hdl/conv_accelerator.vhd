@@ -44,6 +44,13 @@ entity conv_accelerator is
         mac3_bias : in std_logic_vector(MAC_OUTPUT_DATA_WIDTH-1 downto 0);
         q_scale : in std_logic_vector(MAC_OUTPUT_DATA_WIDTH-1 downto 0);
         q_zero : in std_logic_vector(MAC_DATA_WIDTH-1 downto 0);
+
+        -- [Iter2 v1] Added: Zero-skipping control, bank-swap select, and HW skip counters
+        swap_activations : in std_logic := '0';
+        in_zero_point : in std_logic_vector(MAC_DATA_WIDTH-1 downto 0) := (others => '0');
+        skip_enable : in std_logic := '0';
+        skipped_steps : out std_logic_vector(31 downto 0);
+        executed_steps : out std_logic_vector(31 downto 0);
         
         -- BRAM blocks for high speed memory access
         BRAM_INPUT_addr : out std_logic_vector(32-1 downto 0); -- BRAM is word-addressed
@@ -209,6 +216,16 @@ architecture Behavioral of conv_accelerator is
     signal s_dequantization_m_axis_tid : std_logic_vector(1 downto 0);
     signal s_dequantization_m_axis_tvalid : std_logic;
 
+    -- [Iter2 v1] Added: Internal wiring between bitmask_bram, index_gen, and output_storage
+    signal s_mask_rd_en   : std_logic;
+    signal s_mask_rd_addr : std_logic_vector(INPUT_ADDR_WIDTH-6 downto 0);
+    signal s_mask_rd_dout : std_logic_vector(31 downto 0);
+    signal s_mask_wr_en   : std_logic;
+    signal s_mask_wr_we   : std_logic;
+    signal s_mask_wr_addr : std_logic_vector(OUTPUT_ADDR_WIDTH-6 downto 0);
+    signal s_mask_wr_din  : std_logic_vector(31 downto 0);
+    signal s_mask_wr_dout : std_logic_vector(31 downto 0);
+
 begin
 
     TEST_s_index_gen_m_axis_tready <= s_index_gen_m_axis_tready;
@@ -262,6 +279,26 @@ begin
     TEST_s_dequantization_m_axis_tid <= s_dequantization_m_axis_tid;
     TEST_s_dequantization_m_axis_tvalid <= s_dequantization_m_axis_tvalid;
 
+    -- [Iter2 v1] Added: Dual-bank 1-bit Activation Bitmask BRAM (ping-pong with swap_activations)
+    g_bitmask_bram: entity work.bitmask_bram
+        generic map(
+            WORD_ADDR_WIDTH => INPUT_ADDR_WIDTH - 5,
+            WORD_DATA_WIDTH => 32
+        )
+        port map(
+            clk              => clk,
+            rst              => rst,
+            swap_activations => swap_activations,
+            rd_en            => s_mask_rd_en,
+            rd_word_addr     => s_mask_rd_addr,
+            rd_word_dout     => s_mask_rd_dout,
+            wr_en            => s_mask_wr_en,
+            wr_we            => s_mask_wr_we,
+            wr_word_addr     => s_mask_wr_addr,
+            wr_word_din      => s_mask_wr_din,
+            wr_word_dout     => s_mask_wr_dout
+        );
+
     -- BRAM Index Generation
 
     g_index_gen: entity work.index_gen
@@ -281,6 +318,14 @@ begin
             input_end_diff_fh => input_end_diff_fh,
             input_end_diff_fc => input_end_diff_fc,
             input_end_diff_ow => input_end_diff_ow,
+
+            -- [Iter2 v1] Added: Connect zero-skipping mask reader & HW counters
+            skip_enable    => skip_enable,
+            MASK_rd_en     => s_mask_rd_en,
+            MASK_rd_addr   => s_mask_rd_addr,
+            MASK_rd_dout   => s_mask_rd_dout,
+            skipped_steps  => skipped_steps,
+            executed_steps => executed_steps,
             
             M_AXIS_TREADY => s_index_gen_m_axis_tready,
             M_AXIS_TDATA_input_addr => s_index_gen_m_axis_tdata_input_addr,
@@ -388,6 +433,8 @@ begin
             S_AXIS_TVALID => s_mac0_s_axis_tvalid,
 
             bias => mac0_bias,
+            -- [Iter2 v1] Added: Pass input zero-point to MAC0..3
+            in_zero_point => in_zero_point,
     
             -- AXIS master accumulate result out interface
             M_AXIS_TVALID => s_mac0_m_axis_tvalid,
@@ -412,6 +459,7 @@ begin
             S_AXIS_TVALID => s_mac1_s_axis_tvalid,
 
             bias => mac1_bias,
+            in_zero_point => in_zero_point,
     
             -- AXIS master accumulate result out interface
             M_AXIS_TREADY => s_mac1_m_axis_tready,
@@ -436,6 +484,7 @@ begin
             S_AXIS_TVALID => s_mac2_s_axis_tvalid,
 
             bias => mac2_bias,
+            in_zero_point => in_zero_point,
     
             -- AXIS master accumulate result out interface
             M_AXIS_TREADY => s_mac2_m_axis_tready,
@@ -460,6 +509,7 @@ begin
             S_AXIS_TVALID => s_mac3_s_axis_tvalid,
 
             bias => mac3_bias,
+            in_zero_point => in_zero_point,
     
             -- AXIS master accumulate result out interface
             M_AXIS_TREADY => s_mac3_m_axis_tready,
@@ -566,6 +616,14 @@ begin
             output_w => output_w,
             output_h => output_h,
             initial_offset => output_initial_offset,
+
+            -- [Iter2 v1] Added: Connect output zero-point & Bitmask BRAM RMW port
+            q_zero    => q_zero,
+            MASK_addr => s_mask_wr_addr,
+            MASK_din  => s_mask_wr_din,
+            MASK_dout => s_mask_wr_dout,
+            MASK_en   => s_mask_wr_en,
+            MASK_we   => s_mask_wr_we,
             
             conv_complete => conv_complete,
             conv_idle => conv_idle,
