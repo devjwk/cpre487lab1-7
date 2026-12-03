@@ -40,11 +40,10 @@ static std::map<std::string, QP> loadQ(const std::string& p) {
     return m;
 }
 
-// Measure RLE compressed size (1 byte count [1..127] + 1 byte value for runs of zero_point, raw byte otherwise)
-// Simple hardware-friendly 1-byte zero-run RLE:
-// - If val != zp: emit 1 byte (val)
-// - If run of zp (length 1..255): emit 2 bytes (zp, run_len)
-static size_t rleCompressedBytes(const std::vector<i8>& data, size_t len, i8 zp) {
+// 1. Escape-byte zero-run RLE:
+//    - val != zp -> 1 byte (val)
+//    - run of zp (1..255) -> 2 bytes (zp, run_len)
+static size_t rleEscapeBytes(const std::vector<i8>& data, size_t len, i8 zp) {
     size_t bytes = 0;
     size_t i = 0;
     while (i < len) {
@@ -54,7 +53,7 @@ static size_t rleCompressedBytes(const std::vector<i8>& data, size_t len, i8 zp)
                 ++i;
                 ++run;
             }
-            bytes += 2; // escape(zp) + run_len
+            bytes += 2;
         } else {
             bytes += 1;
             ++i;
@@ -63,7 +62,33 @@ static size_t rleCompressedBytes(const std::vector<i8>& data, size_t len, i8 zp)
     return bytes;
 }
 
-// Bitmask compressed size: 1 bit per element + 1 byte per non-zero element
+// 2. Eyeriss-style k-bit Zero-Run RLC (EPDNN Ch. 8 / Chen et al., ISSCC '16):
+//    Each symbol packs (k-bit zero_run_count [0 .. 2^k - 1], 8-bit data value).
+//    If zero run reaches maxRun = (1 << k) - 1, emit (maxRun, zp) and continue.
+static size_t rlcKbitBytes(const std::vector<i8>& data, size_t len, i8 zp, int kBits) {
+    const size_t maxRun = (static_cast<size_t>(1) << kBits) - 1;
+    const size_t symBits = static_cast<size_t>(kBits) + 8;
+    size_t totalBits = 0;
+    size_t run = 0;
+    for (size_t i = 0; i < len; ++i) {
+        if (data[i] == zp) {
+            ++run;
+            if (run == maxRun) {
+                totalBits += symBits; // emit max zero-run token
+                run = 0;
+            }
+        } else {
+            totalBits += symBits; // emit (run, nonzero_val)
+            run = 0;
+        }
+    }
+    if (run > 0) {
+        totalBits += symBits; // flush trailing zeros
+    }
+    return (totalBits + 7) / 8;
+}
+
+// 3. SparTen-style 1-bit Bitmask: 1 bit per element + 1 byte per non-zero element
 static size_t bitmaskCompressedBytes(const std::vector<i8>& data, size_t len, i8 zp) {
     size_t nonZero = 0;
     for (size_t i = 0; i < len; ++i) {
@@ -143,9 +168,14 @@ int main(int argc, char** argv) {
             imgPaths.push_back(dataDir + "/image_" + std::to_string(i) + ".bin");
     }
 
+    const int kList[6] = {2, 3, 4, 5, 6, 8};
     double sumInSparsity[6] = {};
-    double sumRleRatio[6] = {};
+    double sumRleEscRatio[6] = {};
     double sumBmRatio[6] = {};
+    double sumRlcRatio[6][6] = {};
+    size_t maxRleEscBytes[6] = {};
+    size_t maxBmBytes[6] = {};
+    size_t maxRlcBytes[6][6] = {};
     uint64_t layerMacs[6] = {};
     size_t rawInBytes[6] = {};
 
@@ -175,8 +205,19 @@ int main(int argc, char** argv) {
                 if (curIn[i] == layerZi[li]) ++zeros;
             }
             sumInSparsity[li] += 100.0 * static_cast<double>(zeros) / static_cast<double>(n);
-            sumRleRatio[li] += static_cast<double>(n) / static_cast<double>(rleCompressedBytes(curIn, n, layerZi[li]));
-            sumBmRatio[li]  += static_cast<double>(n) / static_cast<double>(bitmaskCompressedBytes(curIn, n, layerZi[li]));
+
+            const size_t escB = rleEscapeBytes(curIn, n, layerZi[li]);
+            const size_t bmB  = bitmaskCompressedBytes(curIn, n, layerZi[li]);
+            sumRleEscRatio[li] += static_cast<double>(n) / static_cast<double>(escB);
+            sumBmRatio[li]     += static_cast<double>(n) / static_cast<double>(bmB);
+            if (escB > maxRleEscBytes[li]) maxRleEscBytes[li] = escB;
+            if (bmB  > maxBmBytes[li])     maxBmBytes[li]     = bmB;
+
+            for (int ki = 0; ki < 6; ++ki) {
+                const size_t rlcB = rlcKbitBytes(curIn, n, layerZi[li], kList[ki]);
+                sumRlcRatio[li][ki] += static_cast<double>(n) / static_cast<double>(rlcB);
+                if (rlcB > maxRlcBytes[li][ki]) maxRlcBytes[li][ki] = rlcB;
+            }
 
             std::vector<PackedConvLayer> single = {hwConv[li]};
             std::vector<i8> nextIn;
@@ -187,44 +228,62 @@ int main(int argc, char** argv) {
 
     const double N = static_cast<double>(imgPaths.size());
     std::ofstream csv("sparsity_profile.csv");
-    csv << "layer,raw_input_bytes,macs,input_zero_sparsity_pct,weight_zero_sparsity_pct,rle_ratio,bitmask_ratio\n";
+    csv << "layer,raw_input_bytes,macs,input_zero_sparsity_pct,weight_zero_sparsity_pct,"
+        << "rle_esc_ratio,bitmask_ratio,rlc2_ratio,rlc3_ratio,rlc4_ratio,rlc5_ratio,rlc6_ratio,rlc8_ratio,"
+        << "max_rle_esc_bytes,max_bitmask_bytes,max_rlc2_bytes,max_rlc3_bytes,max_rlc4_bytes,max_rlc5_bytes,max_rlc6_bytes,max_rlc8_bytes\n";
 
-    std::cout << "\n=========================================================================================\n";
-    std::cout << "  FINAL PROJECT PHASE 1: SPARSITY & COMPRESSION PROFILE (" << imgPaths.size() << " Images)\n";
-    std::cout << "=========================================================================================\n";
-    std::cout << std::left << std::setw(8) << "Layer"
-              << std::right << std::setw(12) << "RawIn(KB)"
-              << std::setw(12) << "MACs(M)"
-              << std::setw(14) << "ActZero(%)"
-              << std::setw(14) << "WgtZero(%)"
-              << std::setw(11) << "RLE(x)"
-              << std::setw(13) << "Bitmask(x)" << "\n";
+    std::cout << "\n=================================================================================================================\n";
+    std::cout << "  ITERATION 1: SPARSITY & COMPRESSION DSE (" << imgPaths.size() << " Images | Eyeriss k-bit RLC vs Escape-RLE vs Bitmask)\n";
+    std::cout << "=================================================================================================================\n";
+    std::cout << std::left << std::setw(7) << "Layer"
+              << std::right << std::setw(9) << "Raw(KB)"
+              << std::setw(10) << "Zero(%)"
+              << std::setw(9) << "RLC2(x)"
+              << std::setw(9) << "RLC3(x)"
+              << std::setw(9) << "RLC4(x)"
+              << std::setw(9) << "RLC5(x)"
+              << std::setw(9) << "RLC6(x)"
+              << std::setw(9) << "RLC8(x)"
+              << std::setw(10) << "EscRLE"
+              << std::setw(10) << "Bitmask"
+              << std::setw(13) << "MaxBM(KB)" << "\n";
 
     uint64_t totalMacs = 0;
     double weightedSkipMacs = 0.0;
     for (int li = 0; li < 6; ++li) {
         const double actSp = sumInSparsity[li] / N;
-        const double rleR  = sumRleRatio[li] / N;
+        const double escR  = sumRleEscRatio[li] / N;
         const double bmR   = sumBmRatio[li] / N;
         totalMacs += layerMacs[li];
         weightedSkipMacs += static_cast<double>(layerMacs[li]) * (actSp / 100.0);
 
         std::cout << std::fixed << std::setprecision(2)
-                  << std::left << std::setw(8) << layerNames[li]
-                  << std::right << std::setw(12) << (rawInBytes[li] / 1024.0)
-                  << std::setw(12) << (layerMacs[li] / 1e6)
-                  << std::setw(14) << actSp
-                  << std::setw(14) << weightSparsity[li]
-                  << std::setw(11) << rleR
-                  << std::setw(13) << bmR << "\n";
+                  << std::left << std::setw(7) << layerNames[li]
+                  << std::right << std::setw(9) << (rawInBytes[li] / 1024.0)
+                  << std::setw(10) << actSp;
+        for (int ki = 0; ki < 6; ++ki) {
+            std::cout << std::setw(9) << (sumRlcRatio[li][ki] / N);
+        }
+        std::cout << std::setw(10) << escR
+                  << std::setw(10) << bmR
+                  << std::setw(13) << (maxBmBytes[li] / 1024.0) << "\n";
 
         csv << layerNames[li] << "," << rawInBytes[li] << "," << layerMacs[li] << ","
-            << actSp << "," << weightSparsity[li] << "," << rleR << "," << bmR << "\n";
+            << actSp << "," << weightSparsity[li] << "," << escR << "," << bmR;
+        for (int ki = 0; ki < 6; ++ki) csv << "," << (sumRlcRatio[li][ki] / N);
+        csv << "," << maxRleEscBytes[li] << "," << maxBmBytes[li];
+        for (int ki = 0; ki < 6; ++ki) csv << "," << maxRlcBytes[li][ki];
+        csv << "\n";
     }
     const double overallSkipPct = 100.0 * weightedSkipMacs / static_cast<double>(totalMacs);
-    std::cout << "-----------------------------------------------------------------------------------------\n";
+    std::cout << "-----------------------------------------------------------------------------------------------------------------\n";
     std::cout << "  MAC-Weighted Activation Zero-Skipping Potential : " << overallSkipPct << "% of all Conv MACs!\n";
     std::cout << "  Ideal Zero-Skipping Speedup (compute cycles)    : " << (100.0 / (100.0 - overallSkipPct)) << "x\n";
+    std::cout << "  Worst-Case Peak Activation Size (Conv2 112.5 KB): "
+              << "RLC4=" << (maxRlcBytes[1][2] / 1024.0) << " KB, "
+              << "RLC5=" << (maxRlcBytes[1][3] / 1024.0) << " KB, "
+              << "EscRLE=" << (maxRleEscBytes[1] / 1024.0) << " KB, "
+              << "Bitmask=" << (maxBmBytes[1] / 1024.0) << " KB\n";
     std::cout << "  Saved CSV -> sparsity_profile.csv\n";
     return 0;
 }
