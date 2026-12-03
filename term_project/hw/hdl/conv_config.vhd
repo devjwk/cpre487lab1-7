@@ -68,6 +68,12 @@ entity conv_config is
         mac3_bias : out std_logic_vector(MAC_OUTPUT_DATA_WIDTH-1 downto 0);
         q_scale : out std_logic_vector(MAC_OUTPUT_DATA_WIDTH-1 downto 0);
         q_zero : out std_logic_vector(MAC_DATA_WIDTH-1 downto 0);
+
+        -- [Iter2 v1] Added: Zero-skipping config (0x08) & read-only HW performance counters (0x50, 0x54)
+        in_zero_point : out std_logic_vector(MAC_DATA_WIDTH-1 downto 0);
+        skip_enable : out std_logic;
+        skipped_steps : in std_logic_vector(C_AXI_DATA_WIDTH-1 downto 0);
+        executed_steps : in std_logic_vector(C_AXI_DATA_WIDTH-1 downto 0);
         
         conv_complete : in std_logic;
         conv_idle : out std_logic
@@ -111,6 +117,9 @@ architecture Behavioral of conv_config is
     signal s_mac3_bias : std_logic_vector(MAC_OUTPUT_DATA_WIDTH-1 downto 0);
     signal s_q_scale : std_logic_vector(MAC_OUTPUT_DATA_WIDTH-1 downto 0);
     signal s_q_zero : std_logic_vector(MAC_DATA_WIDTH-1 downto 0);
+    -- [Iter2 v1] Added: Internal registers for input zero-point (zi) and zero-skip enable
+    signal s_in_zero_point : std_logic_vector(MAC_DATA_WIDTH-1 downto 0);
+    signal s_skip_enable : std_logic;
 
 begin
 
@@ -183,6 +192,9 @@ begin
                 s_mac3_bias <= (others => '0');
                 s_q_scale <= (others => '0');
                 s_q_zero <= (others => '0');
+                -- [Iter2 v1] Added: Reset zero-skipping control registers
+                s_in_zero_point <= (others => '0');
+                s_skip_enable <= '0';
 
             elsif (axil_write_ready = '1') then
                 case axil_write_reg_index is
@@ -195,7 +207,10 @@ begin
                         s_max_pooling <= S_AXI_LITE_WDATA(2);
                         s_swap_activations <= S_AXI_LITE_WDATA(1);
                         s_swap_filters <= S_AXI_LITE_WDATA(0);
-                    -- when "000010" =>
+                    -- [Iter2 v1] Added: Reg 0x08 -> [7:0] in_zero_point (zi), [8] skip_enable
+                    when "000010" =>
+                        s_in_zero_point <= S_AXI_LITE_WDATA(MAC_DATA_WIDTH-1 downto 0);
+                        s_skip_enable <= S_AXI_LITE_WDATA(8);
                     when "000011" =>
                         s_filter_w <= S_AXI_LITE_WDATA(DIM_WIDTH-1 downto 0);
                     when "000100" =>
@@ -256,7 +271,10 @@ begin
                         axil_read_data(2) <= s_max_pooling;
                         axil_read_data(1) <= s_swap_activations;
                         axil_read_data(0) <= s_swap_filters;
-                    -- when "000010" =>
+                    -- [Iter2 v1] Added: Readback for Reg 0x08 (in_zero_point & skip_enable)
+                    when "000010" =>
+                        axil_read_data(MAC_DATA_WIDTH-1 downto 0) <= s_in_zero_point;
+                        axil_read_data(8) <= s_skip_enable;
                     when "000011" =>
                         axil_read_data(DIM_WIDTH-1 downto 0) <= s_filter_w;
                     when "000100" =>
@@ -291,6 +309,11 @@ begin
                         axil_read_data(MAC_OUTPUT_DATA_WIDTH-1 downto 0) <= s_q_scale;
                     when "010011" =>
                         axil_read_data(MAC_DATA_WIDTH-1 downto 0) <= s_q_zero;
+                    -- [Iter2 v1] Added: Read-only HW skip counters (0x50 skipped_steps, 0x54 executed_steps)
+                    when "010100" =>
+                        axil_read_data <= skipped_steps;
+                    when "010101" =>
+                        axil_read_data <= executed_steps;
                     when others =>
 
                 end case;
@@ -324,6 +347,9 @@ begin
     mac3_bias <= s_mac3_bias;
     q_scale <= s_q_scale;
     q_zero <= s_q_zero;
+    -- [Iter2 v1] Added: Drive zero-skipping config outputs
+    in_zero_point <= s_in_zero_point;
+    skip_enable <= s_skip_enable;
 
     conv_idle <= s_conv_idle;
 

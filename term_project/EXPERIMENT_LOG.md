@@ -4,13 +4,14 @@ Iterative measurement-driven optimization log (**Problem Discovery → Root-Caus
 
 ---
 
-## Master Comparison Table (`v0` → `v2`)
+## Master Comparison Table (`v0` → `v3`)
 
 | Version | Description | PL Clock (MHz) | WNS (ns) | LUT (%) | FF (%) | BRAM (%) | DSP (%) | Power (W) | ZedBoard Total (ms) | FPGA Conv (ms) | Energy (J/img) | Top-1 / Top-10 | Speedup vs v0 |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **v0** | **Lab 7 Dense Baseline** (4-PE OS, 50 MHz) | 50.0 | +4.035 | 8.04% | 3.97% | 48.57% | 1.82% | 1.694 | **719.0** | 655.0 | **1.218** | 23.8% / 59.3% | **1.00×** |
-| **v1** | **Hardware 1-bit Bitmask & Zero-Skipping** | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` |
-| **v2** | **Lightweight RLE vs. Bitmask Encoder/Decoder RTL** | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | — (RTL PPA) | — | — | Lossless | — |
+| **v1** | **HW 1-bit Bitmask + Zero-Skipping + Skip Counter** | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` |
+| **v2** | **Timing & Frequency Scaling (`68-BRAM` Reset Fix)** | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` |
+| **v3** | **Compression RTL (`k=4` RLC vs 1-bit Bitmask Enc/Dec)** | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | — (RTL PPA) | — | — | Lossless | — |
 
 ---
 
@@ -25,22 +26,28 @@ Iterative measurement-driven optimization log (**Problem Discovery → Root-Caus
 
 ---
 
-## Iteration 1 — 1,000-Image Sparsity & Compression Profiling (COMPLETE — Lab Linux i7-12700)
+## Iteration 1 — 1,000-Image Sparsity & Compression DSE (COMPLETE — Lab Linux i7-12700)
 - Tool: `term_project/analysis/profile_sparsity.cpp`
-- Output: `term_project/analysis/sparsity_profile.csv`, `term_project/docs/fig1_sparsity_compression.png`
+- Output: `term_project/analysis/sparsity_profile.csv`, `term_project/docs/slide_iter1_dse.png`, `term_project/docs/slide_iter1_dse_kr.png`
 
-| Layer | Raw Input (KB) | MACs (M) | Input Zero (`== zi`) | Weight Zero (`== 0`) | Zero-Run RLE | 1-bit Bitmask |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| Conv1 | 12.00 | 8.64 | 2.53% | 1.08% | 1.00× | 0.91× |
-| Conv2 | 112.50 | 80.28 | **72.26%** | 2.55% | **2.51×** | **2.49×** |
-| Conv3 | 24.50 | 12.46 | **80.52%** | 3.04% | **3.45×** | **3.15×** |
-| Conv4 | 42.25 | 21.23 | **81.90%** | 2.34% | **3.56×** | **3.29×** |
-| Conv5 | 9.00 | 3.69 | **75.71%** | 2.27% | **2.68×** | **2.73×** |
-| Conv6 | 6.25 | 4.72 | **72.14%** | 2.50% | **2.54×** | **2.48×** |
+| Layer | Raw (KB) | Zero (%) | RLC 2b | RLC 3b | RLC 4b | RLC 5b | RLC 6b | RLC 8b | EscRLE | Bitmask | Worst-Case BM (KB) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Conv1 | 12.00 | 2.53% | 0.82× | 0.75× | 0.69× | 0.63× | 0.59× | 0.51× | 1.00× | 0.91× | 13.50 |
+| Conv2 | 112.50 | **72.26%** | 1.62× | 2.03× | **2.16×** | 2.13× | 2.04× | 1.81× | **2.51×** | **2.49×** | **55.68** |
+| Conv3 | 24.50 | **80.52%** | 1.80× | 2.49× | 2.84× | **2.92×** | 2.85× | 2.58× | 3.45× | 3.15× | 9.09 |
+| Conv4 | 42.25 | **81.90%** | 1.84× | 2.63× | 3.08× | **3.20×** | 3.11× | 2.80× | 3.56× | 3.29× | 17.43 |
+| Conv5 | 9.00 | **75.71%** | 1.70× | 2.22× | **2.42×** | 2.40× | 2.31× | 2.07× | 2.68× | 2.73× | 3.75 |
+| Conv6 | 6.25 | **72.14%** | 1.61× | 2.02× | **2.15×** | 2.11× | 2.02× | 1.80× | 2.54× | 2.48× | 2.91 |
 
-- **Key Findings**:
-  - **Weight sparsity is low (`1.1–3.0%`)**, whereas **ReLU activation sparsity is `72.1–81.9%`** across Conv2–Conv6 (**`70.10%`** MAC-weighted → **`3.35×`** theoretical zero-skipping compute speedup).
-  - On Conv2's peak `112.5 KB` activation buffer, both **Zero-Run RLE (`2.51×`)** and **1-bit Bitmask (`2.49×`)** shrink storage to **`~45 KB`**.
+- **Worst-Case Peak Activation Size (Conv2 112.5 KB across 1,000 images)**:
+  - `RLC 5-bit`: `68.96 KB` (exceeds 64 KB!)
+  - `RLC 4-bit`: `66.42 KB` (exceeds 64 KB!)
+  - `Escape-RLE`: `66.03 KB` (exceeds 64 KB!)
+  - **`1-bit Bitmask`: `55.68 KB` (UNIQUELY FITS UNDER 64 KB / 16 BRAM36!)**
+- **Key Findings & Locked Design Decisions**:
+  1. **Eyeriss RLC Reproduction**: `k=4` peaks on Conv2 (`2.16×`), `k=5` peaks on Conv4 (`3.20×`), reproducing the classic counter-width vs. run-splitting tradeoff.
+  2. **1-bit Bitmask Wins Worst-Case Hardware Sizing**: Although Escape-RLE slightly edges Bitmask on average (`2.51×` vs `2.49×`), **only 1-bit Bitmask stays below 64 KB (`55.68 KB`) in the worst case across all 1,000 images**, enabling a safe `2×` activation BRAM cut (`128 KB → 64 KB`) AND `O(1)` hardware zero-skipping.
+  3. **Conv1 Bypass**: Conv1 RGB input has only `2.53%` zeros (Bitmask expands `12.0 → 13.5 KB`), so compression & zero-skipping are applied strictly to Conv2–Conv6 (`70.10%` MAC-weighted zeros → `3.35×` ideal compute speedup).
 
 ---
 

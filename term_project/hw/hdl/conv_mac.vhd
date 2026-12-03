@@ -22,6 +22,8 @@ entity conv_mac is
         S_AXIS_TVALID : in  std_logic;
 
         bias : in std_logic_vector(C_OUTPUT_DATA_WIDTH-1 downto 0);
+        -- [Iter2 v1] Added: Input zero-point (zi) so (in_q - zi) * w_q == 0 when in_q == zi (lossless zero-skipping)
+        in_zero_point : in std_logic_vector(C_DATA_WIDTH-1 downto 0) := (others => '0');
 
         M_AXIS_TREADY : in  std_logic;
         M_AXIS_TDATA  : out std_logic_vector(C_OUTPUT_DATA_WIDTH-1 downto 0);
@@ -41,7 +43,8 @@ architecture behavioral of conv_mac is
     signal s1_valid : std_logic;
     signal s1_last  : std_logic;
     signal s1_first : std_logic;
-    signal s1_prod  : signed(C_DATA_WIDTH*2-1 downto 0);
+    -- [Iter2 v1] Changed: Widened s1_prod by 1 bit to hold (9b signed (in_q - zi)) * (8b signed w_q)
+    signal s1_prod  : signed(C_DATA_WIDTH*2 downto 0);
     signal s1_bias  : signed(C_OUTPUT_DATA_WIDTH-1 downto 0);
 
     -- Stage 2 registers (Accumulate & Output stage)
@@ -71,8 +74,10 @@ begin
              else (r_acc + resize(s1_prod, C_OUTPUT_DATA_WIDTH));
 
     process(clk)
-        variable v_in_a : signed(C_DATA_WIDTH-1 downto 0);
-        variable v_in_b : signed(C_DATA_WIDTH-1 downto 0);
+        variable v_in_a    : signed(C_DATA_WIDTH-1 downto 0);
+        variable v_in_b    : signed(C_DATA_WIDTH-1 downto 0);
+        -- [Iter2 v1] Added: 9-bit signed difference (in_q - in_zero_point) to prevent 8-bit overflow
+        variable v_in_diff : signed(C_DATA_WIDTH downto 0);
     begin
         if rising_edge(clk) then
             if (rst = '1') then
@@ -89,9 +94,11 @@ begin
             elsif (s_stall = '0') then
                 -- Stage 1: Input latch & multiplication
                 if (S_AXIS_TVALID = '1') then
-                    v_in_a   := signed(S_AXIS_TDATA(C_DATA_WIDTH*2-1 downto C_DATA_WIDTH));
-                    v_in_b   := signed(S_AXIS_TDATA(C_DATA_WIDTH-1 downto 0));
-                    s1_prod  <= v_in_a * v_in_b;
+                    v_in_a    := signed(S_AXIS_TDATA(C_DATA_WIDTH*2-1 downto C_DATA_WIDTH));
+                    v_in_b    := signed(S_AXIS_TDATA(C_DATA_WIDTH-1 downto 0));
+                    -- [Iter2 v1] Changed: Subtract in_zero_point before MAC so skipped zero-point inputs contribute exact 0
+                    v_in_diff := resize(v_in_a, C_DATA_WIDTH+1) - resize(signed(in_zero_point), C_DATA_WIDTH+1);
+                    s1_prod   <= v_in_diff * v_in_b;
                     s1_bias  <= signed(bias);
                     s1_valid <= '1';
                     s1_last  <= S_AXIS_TLAST;
