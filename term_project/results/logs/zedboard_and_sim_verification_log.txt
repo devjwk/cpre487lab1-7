@@ -1,0 +1,44 @@
+========================================================================
+ZedBoard Hardware Verification Log — v2 (75 MHz, WNS = +0.378 ns)
+Captured on Physical Digilent ZedBoard (Zynq-7020) via Vitis/xsdb UART
+========================================================================
+
+--- Run A: Clean v2 Sparse @ 75 MHz (No Per-Layer UART Prints) ---
+[image_0] Skipped MACs: 84,271,776 / 131,020,288 (64.32%) | FPGA Conv = 247 ms | cls 170 (maxProbDiff=0.068)
+[image_1] Skipped MACs: 94,594,816 / 131,020,288 (72.20%) | FPGA Conv = 220 ms | cls 106 (maxProbDiff=0.058)
+[image_2] Skipped MACs: 91,540,384 / 131,020,288 (69.87%) | FPGA Conv = 233 ms | cls 128 (maxProbDiff=0.089)
+3-Image Average:
+  SW INT8 Avg Latency   : 1372.333 ms/img (0.729 img/s)
+  HW Accel Avg Latency  :  333.667 ms/img (2.997 img/s) [2.15x vs Lab 7 v0, 4.11x vs SW INT8]
+    - Conv1..6 (FPGA)   :  233.333 ms/img               [2.81x vs Lab 7 v0 655 ms]
+    - Dense/Tail (ARM)  :  100.333 ms/img (quantize + tail)
+  Energy per Image      : 0.572 J/img (-53.0% vs Lab 7 v0 1.218 J/img @ 1.714 W)
+
+--- Run B: Per-Layer Ablation @ 75 MHz (Dense skip=0 vs Sparse skip=1 + Bit-Exact Check) ---
+[image_0] Skipped MACs: 84271776 / 131020288 (64.3196% skipped, DenseVsSparse byteMismatches=0/2048)
+[image_1] Skipped MACs: 94594816 / 131020288 (72.1990% skipped, DenseVsSparse byteMismatches=0/2048)
+[image_2] Skipped MACs: 91540384 / 131020288 (69.8670% skipped, DenseVsSparse byteMismatches=0/2048)
+
+========================================================================
+  PER-LAYER ABLATION @ 75 MHz (3-IMAGE AVG): DENSE vs SPARSE ZERO-SKIP
+========================================================================
+  Layer | Dense75M(ms) | Sparse75M(ms) | Skip Speedup | HW Skip %
+  Conv1 |       28.000 |        28.000 |       1.000x |    0.000%
+  Conv2 |      260.000 |       133.333 |       1.950x |   70.511%
+  Conv3 |       40.000 |        20.667 |       1.935x |   78.391%
+  Conv4 |       69.000 |        34.333 |       2.010x |   82.908%
+  Conv5 |       12.000 |         6.000 |       2.000x |   74.683%
+  Conv6 |       15.000 |         8.333 |       1.800x |   72.126%
+  ----------------------------------------------------------------------
+  SUM   |      424.000 |       230.667 |       1.838x |   68.80% avg
+
+  Clock Speedup (v0 50M 655ms -> v2 Dense 75M 424ms) : 1.545x
+  Pure Skip Speedup (Dense 75M 424ms -> Sparse 230.7): 1.838x
+  Combined FPGA Speedup (655ms -> 230.7ms)           : 2.839x
+  Bit-Exact Dense==Sparse                            : 6144 / 6144 bytes identical (0 mismatches)
+
+--- Run C: Iteration 4 (v3) Compression Codec Verification (xsim + Vivado OOC @ 100 MHz) ---
+  xsim tb_compression (RLC-4 & 1-bit Bitmask, 64B Conv2 sparse vector, zp=-128): ALL PASS (0 mismatches)
+  Vivado Post-Impl OOC (xc7z020clg484-1 @ 100 MHz, 0 Errors, 0 Critical Warnings):
+    - rlc4_codec_top    : 36 LUTs (0.07%), 44 FFs (0.04%), 0 BRAM, 0 DSP, WNS=+6.647 ns (Fmax=298.2 MHz), 0.103 W
+    - bitmask_codec_top : 43 LUTs (0.08%), 51 FFs (0.05%), 0 BRAM, 0 DSP, WNS=+6.345 ns (Fmax=273.6 MHz), 0.103 W
