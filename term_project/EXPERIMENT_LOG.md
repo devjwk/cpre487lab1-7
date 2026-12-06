@@ -60,7 +60,7 @@ Iterative measurement-driven optimization log (**Problem Discovery → Root-Caus
   - `FF`: `4,337 / 106,400` (`4.08%`, `+111 FFs` vs `v0`)
   - `BRAM`: `76 / 140` (`54.29%`, exactly `+8` BRAM36 tiles vs `v0` — matched prediction!)
   - `DSP`: `4 / 220` (`1.82%`, unchanged)
-  - `WNS`: **`+0.062 ns`** (`0` failing endpoints; new critical path inside 0-cycle prefetch loop → motivates Iteration 3 `v2`!)
+  - `WNS`: **`+0.002 ns`** (`0` failing endpoints; `27` logic levels inside 0-cycle prefetch loop → motivates Iteration 3 `v2`!)
   - `Power`: `1.699 W` (`+5 mW` vs `v0`)
 - **Physical ZedBoard Measurements (3-Image Avg, `v1_zeroskip.xsa`)**:
   - `image_0`: `84,271,776 / 131,020,288` (`64.32%` MACs skipped) | `Conv = 385.0 ms` | `Total = 498.0 ms` | `cls 170` (Exact match!)

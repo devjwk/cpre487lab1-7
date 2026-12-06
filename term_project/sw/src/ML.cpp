@@ -224,7 +224,7 @@ void runTests() {
 
 #ifdef ZEDBOARD
     std::cout << "\n======================================================\n";
-    std::cout << "  LAB 7 STEP 1: AXI CDMA + BRAM BANK MEMORY TEST\n";
+    std::cout << "  TERM PROJECT (v2 75 MHz) STEP 1: AXI CDMA + BRAM TEST\n";
     std::cout << "======================================================\n";
     runMemoryTest();
 #endif
@@ -256,7 +256,7 @@ void runTests() {
         {qC6.si, qC6.sw, qD1.si, qC6.zi, qD1.zi}, true,  true)); // Fused MaxPool3
 
     std::cout << "\n======================================================\n";
-    std::cout << "  LAB 7 STEP 2: END-TO-END INFERENCE (SW vs HW ACCEL)\n";
+    std::cout << "  TERM PROJECT (v2 75 MHz) STEP 2: SW vs HW INFERENCE\n";
     std::cout << "======================================================\n";
 
     LayerData conv6PoolHwc(LayerParams{sizeof(i8), {4, 4, 128}});
@@ -346,7 +346,7 @@ void runTests() {
     const double avgHw = totalHwAllMs / 3.0;
 
     std::cout << "\n======================================================\n";
-    std::cout << "  LAB 7 SUMMARY (3-IMAGE AVERAGE)\n";
+    std::cout << "  TERM PROJECT (v2 75 MHz) SUMMARY (3-IMAGE AVERAGE)\n";
     std::cout << "======================================================\n";
     std::cout << "  SW INT8 Avg Latency   : " << avgSw << " ms/img (" << (1000.0 / avgSw) << " img/s)\n";
     std::cout << "  HW Accel Avg Latency  : " << avgHw << " ms/img (" << (1000.0 / avgHw) << " img/s)\n";
@@ -355,7 +355,7 @@ void runTests() {
     std::cout << "  Speedup vs SW INT8    : " << (avgSw / avgHw) << "x\n";
 
     model.freeLayers();
-    std::cout << "\n----- LAB 7 ML::runTests() COMPLETE -----\n";
+    std::cout << "\n----- TERM PROJECT ML::runTests() COMPLETE -----\n";
 }
 
 } // namespace ML
