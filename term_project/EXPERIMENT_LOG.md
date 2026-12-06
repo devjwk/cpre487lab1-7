@@ -9,8 +9,8 @@ Iterative measurement-driven optimization log (**Problem Discovery → Root-Caus
 | Version | Description | PL Clock (MHz) | WNS (ns) | LUT (%) | FF (%) | BRAM (%) | DSP (%) | Power (W) | ZedBoard Total (ms) | FPGA Conv (ms) | Energy (J/img) | Top-1 / Top-10 | Speedup vs v0 |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **v0** | **Lab 7 Dense Baseline** (4-PE OS, 50 MHz) | 50.0 | +4.035 | 8.04% | 3.97% | 48.57% | 1.82% | 1.694 | **719.0** | 655.0 | **1.218** | 23.8% / 59.3% | **1.00×** |
-| **v1** | **HW 1-bit Bitmask + Zero-Skipping + Skip Counter** | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` |
-| **v2** | **Timing & Frequency Scaling (`68-BRAM` Reset Fix)** | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` |
+| **v1** | **HW 1-bit Bitmask + 0-cyc Prefetch Zero-Skip** | 50.0 | +0.062 | 8.95% | 4.08% | 54.29% | 1.82% | 1.699 | **500.7** | **386.7** | **0.851** | **Exact (3/3)** | **1.44× (FPGA 1.69×)** |
+| **v2** | **Timing & Frequency Scaling (`WNS` Fix)** | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` |
 | **v3** | **Compression RTL (`k=4` RLC vs 1-bit Bitmask Enc/Dec)** | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | — (RTL PPA) | — | — | Lossless | — |
 
 ---
@@ -51,6 +51,25 @@ Iterative measurement-driven optimization log (**Problem Discovery → Root-Caus
 
 ---
 
-## Iteration 2 (`v1`) — Hardware 1-bit Bitmask & Zero-Skipping (NEXT)
-- **Strategy**: Track non-zero activations with a 1-bit bitmask and skip zero-point (`val == zi`) inputs in hardware without changing 8-bit arithmetic or losing accuracy.
-- **Next Step**: Design minimal-change VHDL architecture across `conv_config.vhd`, `index_gen.vhd` / `mac_stream_provider.vhd`, and `output_storage.vhd`.
+## Iteration 2 (`v1`) — Hardware 1-bit Bitmask & 0-Cycle Prefetch Zero-Skipping (COMPLETE — ZedBoard Verified!)
+- **Architecture**: Dual-bank `bitmask_bram.vhd` (`2×16 KB = 8 BRAM36`), `output_storage.vhd` parallel RMW (`0` extra cycles), `index_gen.vhd` 0-cycle next-address prefetch + 5-pixel priority-encoder jump, `conv_mac.vhd` lossless `(in_q - zi) * w_q`, `conv_config.vhd` Reg `0x08` + Read-Only HW counters `0x50/0x54`. Zero external wrapper port / Vivado BD changes.
+- **Pre-Silicon Analytical Model Catch**: Caught 2-cycle BRAM miss bottleneck on `IW > 32` rows (`1.07×`) before synthesis; upgraded to 0-cycle next-address prefetch (`1.88×` predicted FPGA speedup).
+- **Vivado Post-Impl PPA (`50 MHz`)**:
+  - `LUT`: `4,764 / 53,200` (`8.95%`, `+489 LUTs` vs `v0`)
+  - `FF`: `4,337 / 106,400` (`4.08%`, `+111 FFs` vs `v0`)
+  - `BRAM`: `76 / 140` (`54.29%`, exactly `+8` BRAM36 tiles vs `v0` — matched prediction!)
+  - `DSP`: `4 / 220` (`1.82%`, unchanged)
+  - `WNS`: **`+0.062 ns`** (`0` failing endpoints; new critical path inside 0-cycle prefetch loop → motivates Iteration 3 `v2`!)
+  - `Power`: `1.699 W` (`+5 mW` vs `v0`)
+- **Physical ZedBoard Measurements (3-Image Avg, `v1_zeroskip.xsa`)**:
+  - `image_0`: `84,271,776 / 131,020,288` (`64.32%` MACs skipped) | `Conv = 385.0 ms` | `Total = 498.0 ms` | `cls 170` (Exact match!)
+  - `image_1`: `94,594,816 / 131,020,288` (`72.20%` MACs skipped) | `Conv = 387.0 ms` | `Total = 501.0 ms` | `cls 106` (Exact match!)
+  - `image_2`: `91,540,384 / 131,020,288` (`69.87%` MACs skipped) | `Conv = 388.0 ms` | `Total = 503.0 ms` | `cls 128` (Exact match!)
+  - **3-Image Average**: **FPGA Conv `655.0 → 386.7 ms` (`1.69×`, `-41.0%`)**, **Total `719.0 → 500.7 ms` (`1.44×`, `2.00 img/s`, `2.74×` vs SW INT8)**, **Energy `1.218 → 0.851 J/img` (`-30.1%`)**.
+  - **Model vs. Silicon Gap**: Analytical FPGA prediction (`347.6 ms`) vs. measured (`386.7 ms`, `+11.2%` gap due to real spatial 0-run fragmentation + JTAG UART telemetry print in `HW_TOTAL`).
+
+---
+
+## Next Steps
+- **Iteration 3 (`v2`)**: Inspect `v1_impl_timing.rpt` critical path (`WNS = +0.062 ns`), pipeline/optimize for higher PL clock (`50 → 75/100 MHz`), and measure `Zero-Skip × Fmax` synergy on ZedBoard.
+- **Iteration 4 (`v3`)**: Implement & synthesize standalone `k=4` Zero-Run RLC vs. 1-bit Bitmask Encoder/Decoder RTL to answer RQ1 (BRAM reduction vs. LUT/Power Pareto).
