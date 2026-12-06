@@ -165,7 +165,11 @@ inline void transposeChwToHwc(
 inline void runConvPipelineHW(
     const std::vector<PackedConvLayer>& layers,
     const std::vector<i8>& inputChw,
-    std::vector<i8>& outputChw
+    std::vector<i8>& outputChw,
+    // [Iter3 v2] Added: Optional telemetry outputs so UART print stays outside inference timers (-50 ms)
+    uint64_t* outSkippedMacs = nullptr,
+    uint64_t* outTotalMacs = nullptr,
+    bool enableZeroSkip = true
 ) {
     // Ensure accelerator is idle and banks are in known state (swap_act = 0, swap_flt = 0)
     Xil_Out32(MLP_CTRLA, MLP_CTRLA_CONV_IDLE);
@@ -196,8 +200,8 @@ inline void runConvPipelineHW(
         Xil_Out32(MLP_OUTPUT_ELEMENTS_PER_CHANNEL, L.outputElementsPerChannel);
         Xil_Out32(MLP_Q_SCALE, L.qScale);
         Xil_Out32(MLP_Q_ZERO, static_cast<ui32>(static_cast<ui8>(L.qZero)));
-        // [Iter2 v1] Added: Conv1 (li==0) bypasses skip; Conv2-6 enable 1-bit Bitmask zero-skipping
-        const ui32 skipCtrl = ((li > 0) ? MLP_SKIP_CTRL_ENABLE : 0U) |
+        // [Iter2 v1 / Iter3 v2] Conv1 (li==0) bypasses skip; Conv2-6 enable 1-bit Bitmask zero-skipping
+        const ui32 skipCtrl = ((enableZeroSkip && li > 0) ? MLP_SKIP_CTRL_ENABLE : 0U) |
                               static_cast<ui32>(static_cast<ui8>(L.inZero));
         Xil_Out32(MLP_SKIP_CTRL, skipCtrl);
 
@@ -258,14 +262,10 @@ inline void runConvPipelineHW(
         }
     }
 
-    // [Iter2 v1] Added: Print live hardware zero-skipping telemetry (4 MACs per step)
+    // [Iter3 v2] Changed: Return HW skip telemetry to caller instead of printing inside timed loop
     const uint64_t totalSteps = totalSkippedSteps + totalExecutedSteps;
-    if (totalSteps > 0) {
-        const double skipPct = 100.0 * static_cast<double>(totalSkippedSteps) / static_cast<double>(totalSteps);
-        std::cout << "[v1 HW Zero-Skip] Skipped MACs: " << (totalSkippedSteps * 4ULL)
-                  << " / " << (totalSteps * 4ULL)
-                  << " (" << skipPct << "% skipped)\n";
-    }
+    if (outSkippedMacs != nullptr) *outSkippedMacs = totalSkippedSteps * 4ULL;
+    if (outTotalMacs != nullptr)   *outTotalMacs   = totalSteps * 4ULL;
 
     // Read final Conv6+MaxPool3 output (128 * 4 * 4 = 2048 bytes) from MLP_OUTPUTS
     const PackedConvLayer& lastL = layers.back();
@@ -280,8 +280,14 @@ inline void runConvPipelineHW(
 inline void runConvPipelineHW(
     const std::vector<PackedConvLayer>& layers,
     const std::vector<i8>& inputChw,
-    std::vector<i8>& outputChw
+    std::vector<i8>& outputChw,
+    uint64_t* outSkippedMacs = nullptr,
+    uint64_t* outTotalMacs = nullptr,
+    bool enableZeroSkip = true
 ) {
+    (void)outSkippedMacs;
+    (void)outTotalMacs;
+    (void)enableZeroSkip;
     std::vector<i8> curIn = inputChw;
     std::vector<i8> curOut;
 

@@ -293,11 +293,14 @@ void runTests() {
         Timer convTimer("HW_CONV");
         Timer tailTimer("HW_TAIL");
 
+        uint64_t skippedMacs = 0;
+        uint64_t totalMacs = 0;
+
         totalTimer.start();
         quantizeInputHwcToChw(fp32Img, inputChw, qC1.si, qC1.zi);
 
         convTimer.start();
-        runConvPipelineHW(hwConvLayers, inputChw, outputChw);
+        runConvPipelineHW(hwConvLayers, inputChw, outputChw, &skippedMacs, &totalMacs, true);
         convTimer.stop();
 
         tailTimer.start();
@@ -308,6 +311,13 @@ void runTests() {
         model[12].computeNaive(model[11].getOutputData());    // Softmax
         tailTimer.stop();
         totalTimer.stop();
+
+        // [Iter3 v2] Added: Print HW zero-skipping telemetry AFTER timers stop (no UART overhead in ms)
+        if (totalMacs > 0) {
+            const double skipPct = 100.0 * static_cast<double>(skippedMacs) / static_cast<double>(totalMacs);
+            std::cout << "[v2 HW Zero-Skip] Skipped MACs: " << skippedMacs
+                      << " / " << totalMacs << " (" << skipPct << "% skipped)\n";
+        }
 
         const LayerData& hwOut = model[12].getOutputData();
         const size hwClass = argmaxFp32(hwOut);
