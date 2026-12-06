@@ -11,7 +11,8 @@ Iterative measurement-driven optimization log (**Problem Discovery → Root-Caus
 | **v0** | **Lab 7 Dense Baseline** (4-PE OS, 50 MHz) | 50.0 | +4.035 | 8.04% | 3.97% | 48.57% | 1.82% | 1.694 | **719.0** | 655.0 | **1.218** | 23.8% / 59.3% | **1.00×** |
 | **v1** | **HW 1-bit Bitmask + 0-cyc Prefetch Zero-Skip** | 50.0 | +0.002 | 8.95% | 4.08% | 54.29% | 1.82% | 1.699 | **500.7** | **386.7** | **0.851** | **Exact (3/3)** | **1.44× (FPGA 1.69×)** |
 | **v2** | **Timing Diet (Parallel Row-Base) + 75 MHz Clock** | **75.0** | **+0.378** | **9.30%** | **4.18%** | **54.29%** | **1.82%** | **1.714** | **333.7** | **233.3** | **0.572** | **Exact (3/3)** | **2.15× (FPGA 2.81×)** |
-| **v3** | **Compression RTL (`k=4` RLC vs 1-bit Bitmask Enc/Dec)** | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | — (RTL PPA) | — | — | Lossless | — |
+| **v3-RLC4** | **Eyeriss `k=4` RLC Codec RTL (OOC @ 100 MHz)** | 100.0 | +6.647 (`298 MHz`) | **0.07%** (`36`) | **0.04%** (`44`) | 0% | 0% | 0.103 | — (Codec PPA) | — | — | Lossless | Worst Conv2: `66.4 KB` |
+| **v3-BM** | **SparTen `1-bit Bitmask` Codec RTL (OOC @ 100 MHz)** | 100.0 | +6.345 (`274 MHz`) | **0.08%** (`43`) | **0.05%** (`51`) | 0% | 0% | 0.103 | — (Codec PPA) | — | — | Lossless | **Worst Conv2: `55.7 KB` (<64 KB!)** |
 
 ---
 
@@ -89,5 +90,21 @@ Iterative measurement-driven optimization log (**Problem Discovery → Root-Caus
 
 ---
 
-## Next Steps
-- **Iteration 4 (`v3`)**: Implement & synthesize standalone `k=4` Zero-Run RLC vs. 1-bit Bitmask Encoder/Decoder RTL to answer RQ1 (BRAM reduction vs. LUT/Power Pareto across `Mod4-sparsity` P16's 4 axes).
+## Iteration 4 (`v3`) — Compression Codec RTL: Eyeriss `k=4` RLC vs. SparTen `1-bit Bitmask` (COMPLETE — Vivado Post-Impl Verified!)
+- **HDL Modules**: `term_project/hw/hdl/compression/{rlc4_encoder, rlc4_decoder, rlc4_codec_top, bitmask_encoder, bitmask_decoder, bitmask_codec_top}.vhd`
+- **Verification**: `tb_compression.vhd` (64-byte sparse vector with `zp=-128`, 18-zero run > 15, fragmented zeros) + Vivado OOC `synth_v3_compression.tcl` on `xc7z020clg484-1` @ `100 MHz` (`0` errors, `0` critical warnings).
+- **4-Axis Comparison (Matching `Mod4-acc-sparsity.pdf` P16)**:
+  1. **Memory Size (Conv2 112.5 KB Avg / Worst-Case)**: `RLC-4` = `52.1 / 66.4 KB` (exceeds 64 KB!) vs. **`1-bit Bitmask` = `45.2 / 55.7 KB` (uniquely fits under 64 KB = 2× BRAM cut!)**.
+  2. **Access Cost**: `RLC-4` = sequential `O(N)` decode vs. **`1-bit Bitmask` = `O(1)` direct bit lookup** (directly powers `v1/v2` zero-skipping!).
+  3. **Hardware Cost (Vivado Post-Impl PPA @ 100 MHz)**:
+     - `rlc4_codec_top`: **`36 LUTs (0.07%)`**, `44 FFs (0.04%)`, `WNS = +6.647 ns` (`Fmax = 298.2 MHz`), `0.103 W`.
+     - `bitmask_codec_top`: **`43 LUTs (0.08%)`**, `51 FFs (0.05%)`, `WNS = +6.345 ns` (`Fmax = 273.6 MHz`), `0.103 W`.
+     - Both codecs cost **`<0.1%` LUTs** and run at **`>270 MHz`** (3.6× faster than `v2`'s 75 MHz clock!), proving **idle LUTs (`90.7%` free) can trivially trade for a `2×` activation BRAM reduction (`RQ1` SOLVED!)**.
+  4. **Data Characteristics**: `RLC` shines on ultra-long zero runs (`Conv4 81.9%`), whereas `1-bit Bitmask` enforces a strict `1.125×` worst-case bound under fragmented zeros.
+
+---
+
+## Next Steps (Phase 4 — Final Submission by Dec 14 & Live Demo Dec 17)
+- **Final Report (350 pts)**: Write comprehensive report covering `v0 → v1 → v2 → v3`, all rubric sections, and Syllabus AI Policy Rule #2 statement.
+- **Code Deliverables ZIP (50 pts)**: Package clean `term_project/` with `README.md`, `EXPERIMENT_LOG.md`, HDL, SW, analysis, and Vivado reports.
+- **Live Demo (50 pts, Dec 17)**: Demonstrate `v0` vs. `v2` (`719 ms → 334 ms`, `68.8%` live HW skip counter, 100% lossless class match) on ZedBoard.
