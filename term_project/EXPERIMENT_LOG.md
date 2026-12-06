@@ -9,8 +9,8 @@ Iterative measurement-driven optimization log (**Problem Discovery → Root-Caus
 | Version | Description | PL Clock (MHz) | WNS (ns) | LUT (%) | FF (%) | BRAM (%) | DSP (%) | Power (W) | ZedBoard Total (ms) | FPGA Conv (ms) | Energy (J/img) | Top-1 / Top-10 | Speedup vs v0 |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **v0** | **Lab 7 Dense Baseline** (4-PE OS, 50 MHz) | 50.0 | +4.035 | 8.04% | 3.97% | 48.57% | 1.82% | 1.694 | **719.0** | 655.0 | **1.218** | 23.8% / 59.3% | **1.00×** |
-| **v1** | **HW 1-bit Bitmask + 0-cyc Prefetch Zero-Skip** | 50.0 | +0.062 | 8.95% | 4.08% | 54.29% | 1.82% | 1.699 | **500.7** | **386.7** | **0.851** | **Exact (3/3)** | **1.44× (FPGA 1.69×)** |
-| **v2** | **Timing & Frequency Scaling (`WNS` Fix)** | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` |
+| **v1** | **HW 1-bit Bitmask + 0-cyc Prefetch Zero-Skip** | 50.0 | +0.002 | 8.95% | 4.08% | 54.29% | 1.82% | 1.699 | **500.7** | **386.7** | **0.851** | **Exact (3/3)** | **1.44× (FPGA 1.69×)** |
+| **v2** | **Timing Diet (Parallel Row-Base) + 75 MHz Clock** | **75.0** | **+0.378** | **9.30%** | **4.18%** | **54.29%** | **1.82%** | **1.714** | **333.7** | **233.3** | **0.572** | **Exact (3/3)** | **2.15× (FPGA 2.81×)** |
 | **v3** | **Compression RTL (`k=4` RLC vs 1-bit Bitmask Enc/Dec)** | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` | — (RTL PPA) | — | — | Lossless | — |
 
 ---
@@ -70,6 +70,24 @@ Iterative measurement-driven optimization log (**Problem Discovery → Root-Caus
 
 ---
 
+## Iteration 3 (`v2`) — Timing Diet & Guard-Band Clock Scaling (COMPLETE — ZedBoard Verified!)
+- **Root Cause Found in `v1`**: `v1_impl_timing.rpt` showed `WNS = +0.002 ns` (`19.077 ns` data delay, `27` logic levels, `CARRY4=12`) on `g_index_gen/r_fc_reg → g_bitmask_bram/ADDRARDADDR`.
+- **Course-Aligned Strategy (`Lecture 19` + `Lab 3`)**: Pre-compute boundary `*_max` and `row_stride`/`slice_stride` registers while idle, compute next-row/slice addresses in parallel with a flat 5-bit priority encoder, move JTAG UART skip print outside `HW_TOTAL`/`HW_CONV` timers, and scale `FCLK_CLK0` to `75 MHz` with positive guard-band slack (`WNS > 0`).
+- **Vivado Post-Impl PPA (`75 MHz`)**:
+  - `LUT`: `4,948 / 53,200` (`9.30%`, `+184 LUTs` vs `v1`)
+  - `FF`: `4,448 / 106,400` (`4.18%`, `+111 FFs` vs `v1`)
+  - `BRAM`: `76 / 140` (`54.29%`, unchanged vs `v1`)
+  - `DSP`: `4 / 220` (`1.82%`, unchanged)
+  - `WNS`: **`+0.378 ns`** (`0` failing endpoints across 16,185 paths → `Fmax ≈ 77.2 MHz`, `+54%` over `v1`!)
+  - `Power`: `1.714 W` (`+15 mW` vs `v1`, `+20 mW` vs `v0`)
+- **Physical ZedBoard Measurements (3-Image Avg, `v2_timing.xsa` @ 75 MHz)**:
+  - `image_0` (`64.32%` skipped): `Conv = 247.0 ms` | `Total = 334.0 ms` | `cls 170` (`maxProbDiff=0.068`, Exact!)
+  - `image_1` (`72.20%` skipped): `Conv = 220.0 ms` | `Total = 333.0 ms` | `cls 106` (`maxProbDiff=0.058`, Exact!)
+  - `image_2` (`69.87%` skipped): `Conv = 233.0 ms` | `Total = 334.0 ms` | `cls 128` (`maxProbDiff=0.089`, Exact!)
+  - **3-Image Average**: **FPGA Conv `655.0 → 233.3 ms` (`2.81×`, `-64.4%`)**, **Total `719.0 → 333.7 ms` (`2.15×`, `3.00 img/s`, `4.11×` vs SW INT8)**, **Energy `1.218 → 0.572 J/img` (`-53.0%`!)**.
+  - **Clean Sparsity-Latency Scaling**: Higher skip ratio directly lowers FPGA Conv time (`64.3% → 247 ms`, `69.9% → 233 ms`, `72.2% → 220 ms`).
+
+---
+
 ## Next Steps
-- **Iteration 3 (`v2`)**: Inspect `v1_impl_timing.rpt` critical path (`WNS = +0.062 ns`), pipeline/optimize for higher PL clock (`50 → 75/100 MHz`), and measure `Zero-Skip × Fmax` synergy on ZedBoard.
-- **Iteration 4 (`v3`)**: Implement & synthesize standalone `k=4` Zero-Run RLC vs. 1-bit Bitmask Encoder/Decoder RTL to answer RQ1 (BRAM reduction vs. LUT/Power Pareto).
+- **Iteration 4 (`v3`)**: Implement & synthesize standalone `k=4` Zero-Run RLC vs. 1-bit Bitmask Encoder/Decoder RTL to answer RQ1 (BRAM reduction vs. LUT/Power Pareto across `Mod4-sparsity` P16's 4 axes).
