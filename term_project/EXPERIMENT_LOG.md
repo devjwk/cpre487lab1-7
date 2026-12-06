@@ -104,6 +104,21 @@ Iterative measurement-driven optimization log (**Problem Discovery → Root-Caus
 
 ---
 
+## Iteration 3.5 (`v2` Ablation) — Per-Layer `Conv1..Conv6` Dense vs. Sparse & Bit-Exact Verification on ZedBoard (`75 MHz`)
+- **Objective**: Separate pure clock gain (`50 → 75 MHz`) from pure zero-skipping gain on the exact same `v2` bitstream (`CSR 0x08[8]` toggled `0 → 1`) and verify bit-exact equality between Dense HW and Sparse HW output tensors.
+- **Measured Per-Layer Latency & HW Skip Rate (3-Image Average, `v2 @ 75 MHz`)**:
+  - `Conv1` (bypass): Dense `28.00 ms` → Sparse `28.00 ms` (**`1.000×`**, `0.00%` skipped)
+  - `Conv2`: Dense `260.00 ms` → Sparse `133.33 ms` (**`1.950×`**, `70.51%` skipped; `146 / 121 / 133 ms` across images 0/1/2)
+  - `Conv3`: Dense `40.00 ms` → Sparse `20.67 ms` (**`1.935×`**, `78.39%` skipped)
+  - `Conv4`: Dense `69.00 ms` → Sparse `34.33 ms` (**`2.010×`**, `82.91%` skipped)
+  - `Conv5`: Dense `12.00 ms` → Sparse `6.00 ms` (**`2.000×`**, `74.68%` skipped)
+  - `Conv6`: Dense `15.00 ms` → Sparse `8.33 ms` (**`1.800×`**, `72.13%` skipped)
+  - **Sum of Conv1..6**: Dense `75 MHz` = **`424.00 ms`** (`1.54×` pure clock gain vs `v0 655 ms`) → Sparse `75 MHz` = **`230.67 ms`** (**`1.838×` pure zero-skipping speedup** at identical `75 MHz` clock; **`2.84×` combined FPGA speedup** vs `v0`!)
+- **Bit-Exact Lossless Proof**: **`6,144 / 6,144` Conv6+Pool3 output bytes (`0` mismatches)** across all 3 test images between Dense HW and Sparse HW!
+- *(Note: Initial run used `Timer::stop()` per layer which printed 6 UART lines inside the outer `HW_CONV` timer; patched `Lab7Accel.h` to use raw `XTime_GetTime` so outer timers remain print-free for the Dec 17 live demo.)*
+
+---
+
 ## Next Steps (Phase 4 — Final Submission by Dec 14 & Live Demo Dec 17)
 - **Final Report (350 pts)**: Write comprehensive report covering `v0 → v1 → v2 → v3`, all rubric sections, and Syllabus AI Policy Rule #2 statement.
 - **Code Deliverables ZIP (50 pts)**: Package clean `term_project/` with `README.md`, `EXPERIMENT_LOG.md`, HDL, SW, analysis, and Vivado reports.

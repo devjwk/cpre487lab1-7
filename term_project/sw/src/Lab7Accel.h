@@ -197,8 +197,8 @@ inline void runConvPipelineHW(
         const PackedConvLayer& L = layers[li];
         uint64_t layerSkippedSteps = 0;
         uint64_t layerExecutedSteps = 0;
-        Timer layerTimer("LAYER");
-        if (outLayerStats != nullptr) layerTimer.start();
+        XTime tLayerStart = 0;
+        if (outLayerStats != nullptr) XTime_GetTime(&tLayerStart);
 
         // Configure layer-wide AXI-Lite registers
         Xil_Out32(MLP_FILTER_W, L.FW);
@@ -272,8 +272,9 @@ inline void runConvPipelineHW(
         }
 
         if (outLayerStats != nullptr) {
-            layerTimer.stop();
-            outLayerStats[li].ms          = layerTimer.milliseconds;
+            XTime tLayerEnd = 0;
+            XTime_GetTime(&tLayerEnd);
+            outLayerStats[li].ms          = static_cast<double>(tLayerEnd - tLayerStart) / (static_cast<double>(COUNTS_PER_SECOND) / 1000.0);
             outLayerStats[li].skippedMacs = layerSkippedSteps * 4ULL;
             outLayerStats[li].totalMacs   = (layerSkippedSteps + layerExecutedSteps) * 4ULL;
         }
