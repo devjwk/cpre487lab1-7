@@ -263,9 +263,16 @@ void runTests() {
     conv6PoolHwc.allocData();
 
     double totalSwMs = 0.0;
+    double totalDenseConvMs = 0.0;
     double totalHwConvMs = 0.0;
     double totalHwTailMs = 0.0;
     double totalHwAllMs = 0.0;
+
+    // [Iter3.5 v2] Added: Accumulate per-layer Dense vs Sparse telemetry across 3 images
+    LayerTelemetry sumDenseLayer[6];
+    LayerTelemetry sumSparseLayer[6];
+    uint64_t totalByteMismatches = 0;
+    uint64_t totalBytesChecked = 0;
 
     for (int imgIdx = 0; imgIdx < 3; ++imgIdx) {
         std::string imgName = "image_" + std::to_string(imgIdx) + ".bin";
@@ -285,9 +292,20 @@ void runTests() {
         for (size i = 0; i < 200; ++i) swProbs[i] = swOutRef.get<fp32>(i);
         const size swClass = argmaxFp32(swOutRef);
 
-        // 2) Lab 7 Hardware Accelerator (Conv1..6 + fused MaxPool1..3 on FPGA, Flatten+Dense+Softmax on ARM)
+        // 2) Hardware Dense Mode @ 75 MHz (skip_enable = 0) — isolates pure clock vs sparsity gain
         std::vector<i8> inputChw;
+        std::vector<i8> denseOutputChw;
+        LayerTelemetry denseLayerStats[6];
+        quantizeInputHwcToChw(fp32Img, inputChw, qC1.si, qC1.zi);
+
+        Timer denseConvTimer("HW_DENSE_CONV");
+        denseConvTimer.start();
+        runConvPipelineHW(hwConvLayers, inputChw, denseOutputChw, nullptr, nullptr, false, denseLayerStats);
+        denseConvTimer.stop();
+
+        // 3) Hardware Sparse Zero-Skip Mode @ 75 MHz (skip_enable = 1)
         std::vector<i8> outputChw;
+        LayerTelemetry sparseLayerStats[6];
 
         Timer totalTimer("HW_TOTAL");
         Timer convTimer("HW_CONV");
@@ -300,7 +318,7 @@ void runTests() {
         quantizeInputHwcToChw(fp32Img, inputChw, qC1.si, qC1.zi);
 
         convTimer.start();
-        runConvPipelineHW(hwConvLayers, inputChw, outputChw, &skippedMacs, &totalMacs, true);
+        runConvPipelineHW(hwConvLayers, inputChw, outputChw, &skippedMacs, &totalMacs, true, sparseLayerStats);
         convTimer.stop();
 
         tailTimer.start();
@@ -312,11 +330,30 @@ void runTests() {
         tailTimer.stop();
         totalTimer.stop();
 
+        // Bit-exact comparison between Dense HW and Sparse HW Conv6+Pool3 output tensors
+        uint64_t imgMismatches = 0;
+        const size cmpBytes = std::min(denseOutputChw.size(), outputChw.size());
+        for (size bi = 0; bi < cmpBytes; ++bi) {
+            if (denseOutputChw[bi] != outputChw[bi]) ++imgMismatches;
+        }
+        totalByteMismatches += imgMismatches;
+        totalBytesChecked += cmpBytes;
+
+        for (int li = 0; li < 6; ++li) {
+            sumDenseLayer[li].ms          += denseLayerStats[li].ms;
+            sumDenseLayer[li].skippedMacs += denseLayerStats[li].skippedMacs;
+            sumDenseLayer[li].totalMacs   += denseLayerStats[li].totalMacs;
+            sumSparseLayer[li].ms          += sparseLayerStats[li].ms;
+            sumSparseLayer[li].skippedMacs += sparseLayerStats[li].skippedMacs;
+            sumSparseLayer[li].totalMacs   += sparseLayerStats[li].totalMacs;
+        }
+
         // [Iter3 v2] Added: Print HW zero-skipping telemetry AFTER timers stop (no UART overhead in ms)
         if (totalMacs > 0) {
             const double skipPct = 100.0 * static_cast<double>(skippedMacs) / static_cast<double>(totalMacs);
             std::cout << "[v2 HW Zero-Skip] Skipped MACs: " << skippedMacs
-                      << " / " << totalMacs << " (" << skipPct << "% skipped)\n";
+                      << " / " << totalMacs << " (" << skipPct << "% skipped, "
+                      << "DenseVsSparse byteMismatches=" << imgMismatches << "/" << cmpBytes << ")\n";
         }
 
         const LayerData& hwOut = model[12].getOutputData();
@@ -329,30 +366,55 @@ void runTests() {
         }
 
         totalSwMs += swTimer.milliseconds;
+        totalDenseConvMs += denseConvTimer.milliseconds;
         totalHwConvMs += convTimer.milliseconds;
         totalHwTailMs += tailTimer.milliseconds;
         totalHwAllMs += totalTimer.milliseconds;
 
         std::cout << std::fixed << std::setprecision(3);
         std::cout << "[image_" << imgIdx << "] SW=" << swTimer.milliseconds << " ms (cls " << swClass << ") | "
-                  << "HW Total=" << totalTimer.milliseconds << " ms (Conv=" << convTimer.milliseconds
-                  << " ms, Dense/Tail=" << tailTimer.milliseconds << " ms, cls " << hwClass
+                  << "HW Dense75M=" << denseConvTimer.milliseconds << " ms | "
+                  << "HW Sparse75M Total=" << totalTimer.milliseconds << " ms (Conv=" << convTimer.milliseconds
+                  << " ms, Tail=" << tailTimer.milliseconds << " ms, cls " << hwClass
                   << ", maxProbDiff=" << maxAbsDiff << ")\n";
     }
 
     const double avgSw = totalSwMs / 3.0;
+    const double avgDenseConv = totalDenseConvMs / 3.0;
     const double avgHwConv = totalHwConvMs / 3.0;
     const double avgHwTail = totalHwTailMs / 3.0;
     const double avgHw = totalHwAllMs / 3.0;
 
+    std::cout << "\n========================================================================\n";
+    std::cout << "  PER-LAYER ABLATION @ 75 MHz (3-IMAGE AVG): DENSE vs SPARSE ZERO-SKIP\n";
+    std::cout << "========================================================================\n";
+    std::cout << "  Layer | Dense75M(ms) | Sparse75M(ms) | Skip Speedup | HW Skip %\n";
+    for (int li = 0; li < 6; ++li) {
+        const double dMs = sumDenseLayer[li].ms / 3.0;
+        const double sMs = sumSparseLayer[li].ms / 3.0;
+        const double sp  = (sMs > 0.0) ? (dMs / sMs) : 1.0;
+        const double sk  = (sumSparseLayer[li].totalMacs > 0)
+            ? (100.0 * static_cast<double>(sumSparseLayer[li].skippedMacs) / static_cast<double>(sumSparseLayer[li].totalMacs))
+            : 0.0;
+        std::cout << "  Conv" << (li + 1) << " | "
+                  << std::setw(12) << dMs << " | "
+                  << std::setw(13) << sMs << " | "
+                  << std::setw(11) << sp << "x | "
+                  << std::setw(8) << sk << "%\n";
+    }
+
     std::cout << "\n======================================================\n";
     std::cout << "  TERM PROJECT (v2 75 MHz) SUMMARY (3-IMAGE AVERAGE)\n";
     std::cout << "======================================================\n";
-    std::cout << "  SW INT8 Avg Latency   : " << avgSw << " ms/img (" << (1000.0 / avgSw) << " img/s)\n";
-    std::cout << "  HW Accel Avg Latency  : " << avgHw << " ms/img (" << (1000.0 / avgHw) << " img/s)\n";
-    std::cout << "    - Conv1..6 (FPGA)   : " << avgHwConv << " ms/img\n";
-    std::cout << "    - Dense/Tail (ARM)  : " << avgHwTail << " ms/img\n";
-    std::cout << "  Speedup vs SW INT8    : " << (avgSw / avgHw) << "x\n";
+    std::cout << "  SW INT8 Avg Latency       : " << avgSw << " ms/img (" << (1000.0 / avgSw) << " img/s)\n";
+    std::cout << "  HW Dense  @ 75 MHz (Conv) : " << avgDenseConv << " ms/img\n";
+    std::cout << "  HW Sparse @ 75 MHz (Conv) : " << avgHwConv << " ms/img (Pure Skip Speedup: "
+              << (avgDenseConv / avgHwConv) << "x)\n";
+    std::cout << "  HW Sparse @ 75 MHz Total  : " << avgHw << " ms/img (" << (1000.0 / avgHw) << " img/s)\n";
+    std::cout << "    - Dense/Tail (ARM)      : " << avgHwTail << " ms/img\n";
+    std::cout << "  Speedup vs SW INT8        : " << (avgSw / avgHw) << "x\n";
+    std::cout << "  Bit-Exact Dense==Sparse   : " << (totalBytesChecked - totalByteMismatches)
+              << " / " << totalBytesChecked << " bytes identical (" << totalByteMismatches << " mismatches)\n";
 
     model.freeLayers();
     std::cout << "\n----- TERM PROJECT ML::runTests() COMPLETE -----\n";

@@ -9,10 +9,18 @@
 
 #include "Model.h"
 #include "Types.h"
+#include "Utils.h"
 #include "layers/Convolutional.h"
 #include "MLP.h"
 
 namespace ML {
+
+// [Iter3.5 v2] Added: Per-layer latency & HW zero-skipping telemetry for Dense vs Sparse ablation
+struct LayerTelemetry {
+    double ms = 0.0;
+    uint64_t skippedMacs = 0;
+    uint64_t totalMacs = 0;
+};
 
 struct PackedConvLayer {
     ui32 IW = 0, IH = 0, FC = 0;
@@ -169,7 +177,8 @@ inline void runConvPipelineHW(
     // [Iter3 v2] Added: Optional telemetry outputs so UART print stays outside inference timers (-50 ms)
     uint64_t* outSkippedMacs = nullptr,
     uint64_t* outTotalMacs = nullptr,
-    bool enableZeroSkip = true
+    bool enableZeroSkip = true,
+    LayerTelemetry* outLayerStats = nullptr
 ) {
     // Ensure accelerator is idle and banks are in known state (swap_act = 0, swap_flt = 0)
     Xil_Out32(MLP_CTRLA, MLP_CTRLA_CONV_IDLE);
@@ -186,6 +195,10 @@ inline void runConvPipelineHW(
 
     for (size li = 0; li < layers.size(); ++li) {
         const PackedConvLayer& L = layers[li];
+        uint64_t layerSkippedSteps = 0;
+        uint64_t layerExecutedSteps = 0;
+        Timer layerTimer("LAYER");
+        if (outLayerStats != nullptr) layerTimer.start();
 
         // Configure layer-wide AXI-Lite registers
         Xil_Out32(MLP_FILTER_W, L.FW);
@@ -246,12 +259,23 @@ inline void runConvPipelineHW(
             }
 
             // [Iter2 v1] Added: Read hardware skip & executed step counters for this 4-PE pass
-            totalSkippedSteps  += static_cast<uint64_t>(Xil_In32(MLP_SKIPPED_STEPS));
-            totalExecutedSteps += static_cast<uint64_t>(Xil_In32(MLP_EXECUTED_STEPS));
+            const uint64_t passSkipped  = static_cast<uint64_t>(Xil_In32(MLP_SKIPPED_STEPS));
+            const uint64_t passExecuted = static_cast<uint64_t>(Xil_In32(MLP_EXECUTED_STEPS));
+            layerSkippedSteps  += passSkipped;
+            layerExecutedSteps += passExecuted;
+            totalSkippedSteps  += passSkipped;
+            totalExecutedSteps += passExecuted;
 
             if (m + 4U < L.M) {
                 swapFlt ^= 1U;
             }
+        }
+
+        if (outLayerStats != nullptr) {
+            layerTimer.stop();
+            outLayerStats[li].ms          = layerTimer.milliseconds;
+            outLayerStats[li].skippedMacs = layerSkippedSteps * 4ULL;
+            outLayerStats[li].totalMacs   = (layerSkippedSteps + layerExecutedSteps) * 4ULL;
         }
 
         // Swap activation banks between conv layers so output becomes next layer's input
@@ -283,11 +307,13 @@ inline void runConvPipelineHW(
     std::vector<i8>& outputChw,
     uint64_t* outSkippedMacs = nullptr,
     uint64_t* outTotalMacs = nullptr,
-    bool enableZeroSkip = true
+    bool enableZeroSkip = true,
+    LayerTelemetry* outLayerStats = nullptr
 ) {
     (void)outSkippedMacs;
     (void)outTotalMacs;
     (void)enableZeroSkip;
+    (void)outLayerStats;
     std::vector<i8> curIn = inputChw;
     std::vector<i8> curOut;
 
