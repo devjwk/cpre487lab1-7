@@ -320,6 +320,11 @@ begin
             mac3_bias => mac3_bias(MAC_OUTPUT_DATA_WIDTH-1 downto 0),
             q_scale => q_scale(MAC_OUTPUT_DATA_WIDTH-1 downto 0),
             q_zero => q_zero(MAC_DATA_WIDTH-1 downto 0),
+            swap_activations => '0',
+            in_zero_point => (others => '0'),
+            skip_enable => '0',
+            skipped_steps => open,
+            executed_steps => open,
 
             -- BRAM blocks for high speed memory access
             BRAM_INPUT_addr => BRAM_INPUT_addr,

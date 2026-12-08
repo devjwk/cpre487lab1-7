@@ -1,11 +1,13 @@
 # [Iter4 v3] Out-of-Context (OOC) Vivado Synthesis & Implementation Script
 # Compares Eyeriss k=4 RLC Codec vs. SparTen 1-bit Bitmask Codec on xc7z020clg484-1 @ 100 MHz
 # Run in Vivado Tcl Console:
-#   source /home/jwk0425/cpre487/term_project/hw/vivado/synth_v3_compression.tcl
+#   source term_project/hw/vivado/synth_v3_compression.tcl
 
 set part "xc7z020clg484-1"
-set hdl_dir "/home/jwk0425/cpre487/term_project/hw/hdl/compression"
-set out_dir "/home/jwk0425/cpre487/term_project/results/v3_compression"
+set script_dir [file dirname [file normalize [info script]]]
+set tp_root    [file normalize "${script_dir}/../.."]
+set hdl_dir    "${tp_root}/hw/hdl/compression"
+set out_dir    "${tp_root}/results/v3_compression"
 file mkdir $out_dir
 
 proc run_ooc_codec {top_name files out_prefix part out_dir} {
