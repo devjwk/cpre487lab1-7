@@ -25,7 +25,8 @@ term_project/
 ├── EXPERIMENT_LOG.md                      # Detailed versioned engineering log (v0 -> v1 -> v2 -> v3)
 ├── analysis/
 │   ├── profile_sparsity.cpp               # 1,000-image per-layer sparsity & RLC(k=2..8)/EscRLE/Bitmask DSE
-│   └── sparsity_profile.csv               # Full profiling dataset across Conv1..Conv6
+│   ├── sparsity_profile.csv               # Full profiling dataset across Conv1..Conv6
+│   └── plot_results.py                    # Reproducible matplotlib script for report figures
 ├── hw/
 │   ├── hdl/
 │   │   ├── bitmask_bram.vhd               # [v1] Dual-bank ping-pong 1-bit activation bitmask BRAM (8 BRAM36)
@@ -56,8 +57,9 @@ term_project/
 │   ├── v0_baseline/                       # Lab 7 dense 50 MHz Post-Impl Vivado reports
 │   ├── v1_zeroskip/                       # v1 zero-skipping 50 MHz Post-Impl reports
 │   ├── v2_timing/                         # v2 timing-optimized 75 MHz Post-Impl reports
-│   └── v3_compression/                    # v3 RLC4 & Bitmask OOC Post-Impl reports (util, timing, power)
-└── docs/                                  # Visual progress slides (EN/KR PNGs + merged PDFs) & diagrams
+│   ├── v3_compression/                    # v3 RLC4 & Bitmask OOC Post-Impl reports (util, timing, power)
+│   └── logs/                              # Raw ZedBoard 75 MHz ablation & xsim verification logs
+└── docs/                                  # Report, RTL schematic, figures, student tutorial & slide decks
 ```
 
 ---
@@ -89,7 +91,7 @@ cd ~/cpre487/term_project/hw/vivado
 ### C. Software Build & ZedBoard Execution (Vitis 2020.1)
 ```bash
 cd ~/cpre487/term_project/sw
-./scripts/create_vitis -xsa_path ../results/v2_timing/term_project_v2.xsa
+./scripts/create_vitis -xsa_path ../results/v2_timing/term_project_v2.xsa  # exported from Vivado Step B above
 ./scripts/build_vitis
 ./scripts/flash_vitis
 # After Ethernet HTTP file server starts on ZedBoard (if SD card data is not yet loaded):
