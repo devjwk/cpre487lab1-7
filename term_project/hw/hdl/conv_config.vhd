@@ -72,6 +72,9 @@ entity conv_config is
         -- [Iter2 v1] Added: Zero-skipping config (0x08) & read-only HW performance counters (0x50, 0x54)
         in_zero_point : out std_logic_vector(MAC_DATA_WIDTH-1 downto 0);
         skip_enable : out std_logic;
+        -- [Iter5 v4] Added: Compressed 64 KB activation BRAM read/write enables (CSR 0x08[9], 0x08[10])
+        compress_wr_en : out std_logic;
+        compress_rd_en : out std_logic;
         skipped_steps : in std_logic_vector(C_AXI_DATA_WIDTH-1 downto 0);
         executed_steps : in std_logic_vector(C_AXI_DATA_WIDTH-1 downto 0);
         
@@ -120,6 +123,9 @@ architecture Behavioral of conv_config is
     -- [Iter2 v1] Added: Internal registers for input zero-point (zi) and zero-skip enable
     signal s_in_zero_point : std_logic_vector(MAC_DATA_WIDTH-1 downto 0);
     signal s_skip_enable : std_logic;
+    -- [Iter5 v4] Added: Internal registers for compressed 64 KB BRAM mode
+    signal s_compress_wr_en : std_logic;
+    signal s_compress_rd_en : std_logic;
 
 begin
 
@@ -195,6 +201,8 @@ begin
                 -- [Iter2 v1] Added: Reset zero-skipping control registers
                 s_in_zero_point <= (others => '0');
                 s_skip_enable <= '0';
+                s_compress_wr_en <= '0';
+                s_compress_rd_en <= '0';
 
             elsif (axil_write_ready = '1') then
                 case axil_write_reg_index is
@@ -207,10 +215,12 @@ begin
                         s_max_pooling <= S_AXI_LITE_WDATA(2);
                         s_swap_activations <= S_AXI_LITE_WDATA(1);
                         s_swap_filters <= S_AXI_LITE_WDATA(0);
-                    -- [Iter2 v1] Added: Reg 0x08 -> [7:0] in_zero_point (zi), [8] skip_enable
+                    -- [Iter2 v1 / Iter5 v4] Reg 0x08 -> [7:0] zi, [8] skip_en, [9] comp_wr, [10] comp_rd
                     when "000010" =>
                         s_in_zero_point <= S_AXI_LITE_WDATA(MAC_DATA_WIDTH-1 downto 0);
                         s_skip_enable <= S_AXI_LITE_WDATA(8);
+                        s_compress_wr_en <= S_AXI_LITE_WDATA(9);
+                        s_compress_rd_en <= S_AXI_LITE_WDATA(10);
                     when "000011" =>
                         s_filter_w <= S_AXI_LITE_WDATA(DIM_WIDTH-1 downto 0);
                     when "000100" =>
@@ -271,10 +281,12 @@ begin
                         axil_read_data(2) <= s_max_pooling;
                         axil_read_data(1) <= s_swap_activations;
                         axil_read_data(0) <= s_swap_filters;
-                    -- [Iter2 v1] Added: Readback for Reg 0x08 (in_zero_point & skip_enable)
+                    -- [Iter2 v1 / Iter5 v4] Readback for Reg 0x08
                     when "000010" =>
                         axil_read_data(MAC_DATA_WIDTH-1 downto 0) <= s_in_zero_point;
                         axil_read_data(8) <= s_skip_enable;
+                        axil_read_data(9) <= s_compress_wr_en;
+                        axil_read_data(10) <= s_compress_rd_en;
                     when "000011" =>
                         axil_read_data(DIM_WIDTH-1 downto 0) <= s_filter_w;
                     when "000100" =>
@@ -347,9 +359,11 @@ begin
     mac3_bias <= s_mac3_bias;
     q_scale <= s_q_scale;
     q_zero <= s_q_zero;
-    -- [Iter2 v1] Added: Drive zero-skipping config outputs
+    -- [Iter2 v1 / Iter5 v4] Drive zero-skipping & compressed BRAM config outputs
     in_zero_point <= s_in_zero_point;
     skip_enable <= s_skip_enable;
+    compress_wr_en <= s_compress_wr_en;
+    compress_rd_en <= s_compress_rd_en;
 
     conv_idle <= s_conv_idle;
 

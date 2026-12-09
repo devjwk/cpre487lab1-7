@@ -49,6 +49,9 @@ entity conv_accelerator is
         swap_activations : in std_logic := '0';
         in_zero_point : in std_logic_vector(MAC_DATA_WIDTH-1 downto 0) := (others => '0');
         skip_enable : in std_logic := '0';
+        -- [Iter5 v4] Added: Compressed 64 KB activation BRAM write/read enables (default '0' for backward compat)
+        compress_wr_en : in std_logic := '0';
+        compress_rd_en : in std_logic := '0';
         skipped_steps : out std_logic_vector(31 downto 0);
         executed_steps : out std_logic_vector(31 downto 0);
         
@@ -226,6 +229,18 @@ architecture Behavioral of conv_accelerator is
     signal s_mask_wr_din  : std_logic_vector(31 downto 0);
     signal s_mask_wr_dout : std_logic_vector(31 downto 0);
 
+    -- [Iter5 v4] Added: Block-Offset BRAM & 1-stage compressed address translator signals
+    signal s_off_rd_dout  : std_logic_vector(15 downto 0);
+    signal s_off_wr_en    : std_logic;
+    signal s_off_wr_addr  : std_logic_vector(OUTPUT_ADDR_WIDTH-6 downto 0);
+    signal s_off_wr_din   : std_logic_vector(15 downto 0);
+    signal s_trans_tready     : std_logic;
+    signal s_trans_tvalid     : std_logic;
+    signal s_trans_tlast      : std_logic;
+    signal s_trans_in_addr    : std_logic_vector(INPUT_ADDR_WIDTH-1 downto 0);
+    signal s_trans_flt_addr   : std_logic_vector(FILTER_ADDR_WIDTH-1 downto 0);
+    signal s_trans_force_zero : std_logic;
+
 begin
 
     TEST_s_index_gen_m_axis_tready <= s_index_gen_m_axis_tready;
@@ -299,6 +314,23 @@ begin
             wr_word_dout     => s_mask_wr_dout
         );
 
+    -- [Iter5 v4] Added: Block-Offset BRAM (4,096 x 16-bit = 2 BRAM36), prefetched in lockstep with bitmask_bram
+    g_block_offset_bram: entity work.block_offset_bram
+        generic map(
+            WORD_ADDR_WIDTH => INPUT_ADDR_WIDTH - 5,
+            OFFSET_WIDTH    => 16
+        )
+        port map(
+            clk     => clk,
+            rst     => rst,
+            rd_en   => s_mask_rd_en,
+            rd_addr => s_mask_rd_addr,
+            rd_dout => s_off_rd_dout,
+            wr_en   => s_off_wr_en,
+            wr_addr => s_off_wr_addr,
+            wr_din  => s_off_wr_din
+        );
+
     -- BRAM Index Generation
 
     g_index_gen: entity work.index_gen
@@ -338,6 +370,32 @@ begin
             clk => clk
         );
 
+    -- [Iter5 v4] Added: 1-Stage Compressed-BRAM Address Translator (index_gen -> mac_stream_provider)
+    g_compress_addr_translator: entity work.compress_addr_translator
+        generic map(
+            INPUT_ADDR_WIDTH  => INPUT_ADDR_WIDTH,
+            FILTER_ADDR_WIDTH => FILTER_ADDR_WIDTH,
+            OFFSET_WIDTH      => 16
+        )
+        port map(
+            clk                      => clk,
+            rst                      => rst,
+            compress_rd_en           => compress_rd_en,
+            mask_word                => s_mask_rd_dout,
+            block_offset             => s_off_rd_dout,
+            S_AXIS_TREADY            => s_index_gen_m_axis_tready,
+            S_AXIS_TDATA_input_addr  => s_index_gen_m_axis_tdata_input_addr,
+            S_AXIS_TDATA_filter_addr => s_index_gen_m_axis_tdata_filter_addr,
+            S_AXIS_TLAST             => s_index_gen_m_axis_tlast,
+            S_AXIS_TVALID            => s_index_gen_m_axis_tvalid,
+            M_AXIS_TREADY            => s_trans_tready,
+            M_AXIS_TDATA_input_addr  => s_trans_in_addr,
+            M_AXIS_TDATA_filter_addr => s_trans_flt_addr,
+            M_AXIS_TDATA_force_zero  => s_trans_force_zero,
+            M_AXIS_TLAST             => s_trans_tlast,
+            M_AXIS_TVALID            => s_trans_tvalid
+        );
+
     -- Master AXI Streams to MAC Units
 
     g_mac_stream_provider: entity work.mac_stream_provider
@@ -350,11 +408,13 @@ begin
             MAC_DATA_WIDTH => MAC_DATA_WIDTH
         )
         port map(
-            S_AXIS_TREADY => s_index_gen_m_axis_tready,
-            S_AXIS_TDATA_input_addr => s_index_gen_m_axis_tdata_input_addr,
-            S_AXIS_TDATA_filter_addr => s_index_gen_m_axis_tdata_filter_addr,
-            S_AXIS_TLAST => s_index_gen_m_axis_tlast,
-            S_AXIS_TVALID => s_index_gen_m_axis_tvalid,
+            S_AXIS_TREADY => s_trans_tready,
+            S_AXIS_TDATA_input_addr => s_trans_in_addr,
+            S_AXIS_TDATA_filter_addr => s_trans_flt_addr,
+            S_AXIS_TLAST => s_trans_tlast,
+            S_AXIS_TVALID => s_trans_tvalid,
+            S_AXIS_TDATA_force_zero => s_trans_force_zero,
+            in_zero_point => in_zero_point,
 
             BRAM_INPUT_addr => BRAM_INPUT_addr,
             BRAM_INPUT_din => BRAM_INPUT_din,
@@ -624,6 +684,12 @@ begin
             MASK_dout => s_mask_wr_dout,
             MASK_en   => s_mask_wr_en,
             MASK_we   => s_mask_wr_we,
+
+            -- [Iter5 v4] Added: Connect compressed 64 KB output packing & Block-Offset BRAM write port
+            compress_wr_en => compress_wr_en,
+            OFF_addr       => s_off_wr_addr,
+            OFF_din        => s_off_wr_din,
+            OFF_en         => s_off_wr_en,
             
             conv_complete => conv_complete,
             conv_idle => conv_idle,

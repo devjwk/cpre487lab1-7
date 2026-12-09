@@ -188,10 +188,12 @@ architecture Behavioral of conv_accelerator_wrapper is
     signal s_q_scale : std_logic_vector(MAC_OUTPUT_DATA_WIDTH-1 downto 0);
     signal s_q_zero : std_logic_vector(MAC_DATA_WIDTH-1 downto 0);
 
-    -- [Iter2 v1] Added: Internal signals connecting conv_config <-> conv_accelerator (no wrapper port changes!)
+    -- [Iter2 v1 / Iter5 v4] Internal signals connecting conv_config <-> conv_accelerator (no wrapper port changes!)
     signal s_swap_activations : std_logic;
     signal s_in_zero_point : std_logic_vector(MAC_DATA_WIDTH-1 downto 0);
     signal s_skip_enable : std_logic;
+    signal s_compress_wr_en : std_logic;
+    signal s_compress_rd_en : std_logic;
     signal s_skipped_steps : std_logic_vector(31 downto 0);
     signal s_executed_steps : std_logic_vector(31 downto 0);
 begin
@@ -263,9 +265,11 @@ begin
             q_scale => s_q_scale,
             q_zero => s_q_zero,
 
-            -- [Iter2 v1] Added: Zero-skipping config & HW skip counters
+            -- [Iter2 v1 / Iter5 v4] Zero-skipping, compressed BRAM config & HW skip counters
             in_zero_point => s_in_zero_point,
             skip_enable => s_skip_enable,
+            compress_wr_en => s_compress_wr_en,
+            compress_rd_en => s_compress_rd_en,
             skipped_steps => s_skipped_steps,
             executed_steps => s_executed_steps,
             
@@ -307,10 +311,12 @@ begin
             q_scale => s_q_scale,
             q_zero => s_q_zero,
 
-            -- [Iter2 v1] Added: Connect zero-skipping signals & counters
+            -- [Iter2 v1 / Iter5 v4] Connect zero-skipping, compressed BRAM enables & counters
             swap_activations => s_swap_activations,
             in_zero_point => s_in_zero_point,
             skip_enable => s_skip_enable,
+            compress_wr_en => s_compress_wr_en,
+            compress_rd_en => s_compress_rd_en,
             skipped_steps => s_skipped_steps,
             executed_steps => s_executed_steps,
 

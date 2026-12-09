@@ -28,6 +28,9 @@ struct PackedConvLayer {
     ui32 OW = 0, OH = 0;
     bool maxPool = false;
     bool relu = true;
+    // [Iter5 v4] Added: Per-layer 64 KB compressed BRAM write/read flags (Conv1 write, Conv2 read)
+    bool compressOut = false;
+    bool compressIn = false;
 
     i32 inputEndDiffFw = 0;
     i32 inputEndDiffFh = 0;
@@ -59,7 +62,9 @@ inline PackedConvLayer packConvLayer(
     const ConvolutionalLayer& layer,
     const Lab7QuantInfo& q,
     bool enableMaxPool,
-    bool enableRelu = true
+    bool enableRelu = true,
+    bool compressOut = false,
+    bool compressIn = false
 ) {
     PackedConvLayer p;
     const dimVec& inDims = layer.getInputParams().dims;     // {IH, IW, FC}
@@ -76,6 +81,8 @@ inline PackedConvLayer packConvLayer(
     p.M  = static_cast<ui32>(outDims[2]);
     p.maxPool = enableMaxPool;
     p.relu = enableRelu;
+    p.compressOut = compressOut;
+    p.compressIn  = compressIn;
 
     const i32 IW = static_cast<i32>(p.IW);
     const i32 IH = static_cast<i32>(p.IH);
@@ -83,11 +90,14 @@ inline PackedConvLayer packConvLayer(
     const i32 FH = static_cast<i32>(p.FH);
     const i32 FW = static_cast<i32>(p.FW);
 
+    // [Iter5 v4] Align compressed channel stride to 32-pixel mask word boundary (3600 -> 3616)
+    const i32 inChanStride = compressIn ? ((IW * IH + 31) & ~31) : (IW * IH);
     p.inputEndDiffFw = 1 - FW + IW;
-    p.inputEndDiffFh = p.inputEndDiffFw - (IW * FH) + (IW * IH);
-    p.inputEndDiffFc = p.inputEndDiffFh - (IW * IH * FC) + 1;
+    p.inputEndDiffFh = p.inputEndDiffFw - (IW * FH) + inChanStride;
+    p.inputEndDiffFc = p.inputEndDiffFh - (inChanStride * FC) + 1;
     p.inputEndDiffOw = p.inputEndDiffFc + (FW - 1);
-    p.outputElementsPerChannel = p.maxPool ? ((p.OW * p.OH) / 4U) : (p.OW * p.OH);
+    const ui32 rawOutElems = p.maxPool ? ((p.OW * p.OH) / 4U) : (p.OW * p.OH);
+    p.outputElementsPerChannel = compressOut ? ((rawOutElems + 31U) & ~31U) : rawOutElems;
 
     const double realScale = static_cast<double>(q.so) /
                              (static_cast<double>(q.si) * static_cast<double>(q.sw));
@@ -213,8 +223,10 @@ inline void runConvPipelineHW(
         Xil_Out32(MLP_OUTPUT_ELEMENTS_PER_CHANNEL, L.outputElementsPerChannel);
         Xil_Out32(MLP_Q_SCALE, L.qScale);
         Xil_Out32(MLP_Q_ZERO, static_cast<ui32>(static_cast<ui8>(L.qZero)));
-        // [Iter2 v1 / Iter3 v2] Conv1 (li==0) bypasses skip; Conv2-6 enable 1-bit Bitmask zero-skipping
+        // [Iter2 v1 / Iter3 v2 / Iter5 v4] Conv1 writes compressed 64 KB Bank 1; Conv2 reads compressed Bank 1
         const ui32 skipCtrl = ((enableZeroSkip && li > 0) ? MLP_SKIP_CTRL_ENABLE : 0U) |
+                              (L.compressOut ? MLP_SKIP_CTRL_COMP_WR : 0U) |
+                              (L.compressIn  ? MLP_SKIP_CTRL_COMP_RD : 0U) |
                               static_cast<ui32>(static_cast<ui8>(L.inZero));
         Xil_Out32(MLP_SKIP_CTRL, skipCtrl);
 

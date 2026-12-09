@@ -150,6 +150,8 @@ set files [list \
  [file normalize "${origin_dir}/../hdl/bram_mux.vhd" ]\
  [file normalize "${origin_dir}/../hdl/bram_read_delay.vhd" ]\
  [file normalize "${origin_dir}/../hdl/bitmask_bram.vhd" ]\
+ [file normalize "${origin_dir}/../hdl/block_offset_bram.vhd" ]\
+ [file normalize "${origin_dir}/../hdl/compress_addr_translator.vhd" ]\
 ]
 set imported_files [add_files -fileset sources_1 $files]
 
@@ -214,6 +216,14 @@ set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
 set_property -name "file_type" -value "VHDL" -objects $file_obj
 
 set file "bitmask_bram.vhd"
+set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
+set_property -name "file_type" -value "VHDL" -objects $file_obj
+
+set file "block_offset_bram.vhd"
+set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
+set_property -name "file_type" -value "VHDL" -objects $file_obj
+
+set file "compress_addr_translator.vhd"
 set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
 set_property -name "file_type" -value "VHDL" -objects $file_obj
 
@@ -446,7 +456,7 @@ proc create_hier_cell_bram_input_0 { parentCell nameHier } {
    CONFIG.Use_REGCEA_Pin {false} \
    CONFIG.Use_RSTA_Pin {true} \
    CONFIG.Use_RSTB_Pin {false} \
-   CONFIG.Write_Depth_A {32768} \
+   CONFIG.Write_Depth_A {16384} \
    CONFIG.Write_Width_A {32} \
    CONFIG.Write_Width_B {32} \
    CONFIG.use_bram_block {Stand_Alone} \
@@ -475,7 +485,7 @@ proc create_hier_cell_bram_input_0 { parentCell nameHier } {
    CONFIG.Use_REGCEA_Pin {false} \
    CONFIG.Use_RSTA_Pin {true} \
    CONFIG.Use_RSTB_Pin {false} \
-   CONFIG.Write_Depth_A {32768} \
+   CONFIG.Write_Depth_A {16384} \
    CONFIG.Write_Width_A {32} \
    CONFIG.Write_Width_B {32} \
    CONFIG.use_bram_block {Stand_Alone} \
@@ -1693,7 +1703,7 @@ pagesize -pg 1 -db -bbox -sgen -250 0 3070 1200
    CONFIG.PCW_FCLK_CLK1_BUF {FALSE} \
    CONFIG.PCW_FCLK_CLK2_BUF {FALSE} \
    CONFIG.PCW_FCLK_CLK3_BUF {FALSE} \
-   CONFIG.PCW_FPGA0_PERIPHERAL_FREQMHZ {50} \
+   CONFIG.PCW_FPGA0_PERIPHERAL_FREQMHZ {75} \
    CONFIG.PCW_FPGA1_PERIPHERAL_FREQMHZ {150.000000} \
    CONFIG.PCW_FPGA2_PERIPHERAL_FREQMHZ {50} \
    CONFIG.PCW_FPGA3_PERIPHERAL_FREQMHZ {50} \

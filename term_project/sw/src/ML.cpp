@@ -242,10 +242,11 @@ void runTests() {
     const auto& qD1 = qParams.at("dense1");
 
     std::vector<PackedConvLayer> hwConvLayers;
+    // [Iter5 v4] Conv1 writes compressed 64 KB Bank 1; Conv2 reads compressed 64 KB Bank 1
     hwConvLayers.push_back(packConvLayer(static_cast<const ConvolutionalLayer&>(model[0]),
-        {qC1.si, qC1.sw, qC2.si, qC1.zi, qC2.zi}, false, true));
+        {qC1.si, qC1.sw, qC2.si, qC1.zi, qC2.zi}, false, true, true,  false));
     hwConvLayers.push_back(packConvLayer(static_cast<const ConvolutionalLayer&>(model[1]),
-        {qC2.si, qC2.sw, qC3.si, qC2.zi, qC3.zi}, true,  true)); // Fused MaxPool1
+        {qC2.si, qC2.sw, qC3.si, qC2.zi, qC3.zi}, true,  true, false, true)); // Fused MaxPool1 + Compressed Input
     hwConvLayers.push_back(packConvLayer(static_cast<const ConvolutionalLayer&>(model[3]),
         {qC3.si, qC3.sw, qC4.si, qC3.zi, qC4.zi}, false, true));
     hwConvLayers.push_back(packConvLayer(static_cast<const ConvolutionalLayer&>(model[4]),

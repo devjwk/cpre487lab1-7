@@ -24,6 +24,9 @@ entity mac_stream_provider is
         S_AXIS_TDATA_filter_addr : in std_logic_vector(FILTER_ADDR_WIDTH-1 downto 0);
         S_AXIS_TLAST : in std_logic;
         S_AXIS_TVALID : in std_logic;
+        -- [Iter5 v4] Added: Force input operand to in_zero_point when compressed mask bit is '0'
+        S_AXIS_TDATA_force_zero : in std_logic := '0';
+        in_zero_point : in std_logic_vector(MAC_DATA_WIDTH-1 downto 0) := (others => '0');
         
         BRAM_INPUT_addr : out std_logic_vector(32-1 downto 0); -- BRAM is word-addressed
         BRAM_INPUT_din : out std_logic_vector(BRAM_DATA_WIDTH-1 downto 0);
@@ -94,8 +97,9 @@ end mac_stream_provider;
 architecture behavioral of mac_stream_provider is
 
     signal s_reg0_s_axis_tready : std_logic;
-    signal s_reg0_s_axis_tdata : std_logic_vector(INPUT_ADDR_WIDTH+FILTER_ADDR_WIDTH-1 downto 0);
-    signal s_reg0_m_axis_tdata : std_logic_vector(INPUT_ADDR_WIDTH+FILTER_ADDR_WIDTH-1 downto 0);
+    signal s_reg0_s_axis_tdata : std_logic_vector(INPUT_ADDR_WIDTH+FILTER_ADDR_WIDTH downto 0);
+    signal s_reg0_m_axis_tdata : std_logic_vector(INPUT_ADDR_WIDTH+FILTER_ADDR_WIDTH downto 0);
+    signal s_reg0_m_axis_force_zero : std_logic;
     signal s_reg0_m_axis_tdata_input : std_logic_vector(INPUT_ADDR_WIDTH-1 downto 0);
     signal s_reg0_m_axis_tdata_filter : std_logic_vector(FILTER_ADDR_WIDTH-1 downto 0);
     signal s_reg0_m_axis_tready : std_logic;
@@ -139,12 +143,13 @@ begin
         end if;
     end process;
 
+    s_reg0_s_axis_tdata(INPUT_ADDR_WIDTH+FILTER_ADDR_WIDTH) <= S_AXIS_TDATA_force_zero;
     s_reg0_s_axis_tdata(INPUT_ADDR_WIDTH+FILTER_ADDR_WIDTH-1 downto FILTER_ADDR_WIDTH) <= S_AXIS_TDATA_input_addr;
     s_reg0_s_axis_tdata(FILTER_ADDR_WIDTH-1 downto 0) <= S_AXIS_TDATA_filter_addr;
     -- BRAM units read on the clock edge, this delays the stream control signals appropriately
     g_register0: entity work.axis_register_slice
         generic map(
-            C_DATA_WIDTH => INPUT_ADDR_WIDTH+FILTER_ADDR_WIDTH,
+            C_DATA_WIDTH => INPUT_ADDR_WIDTH+FILTER_ADDR_WIDTH+1,
             C_TID_WIDTH => 1
         )
         port map(
@@ -163,6 +168,7 @@ begin
             rst => rst,
             clk => clk
         );
+    s_reg0_m_axis_force_zero <= s_reg0_m_axis_tdata(INPUT_ADDR_WIDTH+FILTER_ADDR_WIDTH);
     s_reg0_m_axis_tdata_input <= s_reg0_m_axis_tdata(INPUT_ADDR_WIDTH+FILTER_ADDR_WIDTH-1 downto FILTER_ADDR_WIDTH);
     s_reg0_m_axis_tdata_filter <= s_reg0_m_axis_tdata(FILTER_ADDR_WIDTH-1 downto 0);
 
@@ -297,7 +303,9 @@ begin
         );
 
     -- And buffer the data once coming out of the BRAM blocks to help with the critical timing path
-    s_reg1_s_axis_tdata(MAC_DATA_WIDTH*5-1 downto MAC_DATA_WIDTH*4) <= s_reg1_s_axis_input_data;
+    -- [Iter5 v4] Changed: Inject in_zero_point when compressed mask bit is '0' (all-zero TLAST or Dense read)
+    s_reg1_s_axis_tdata(MAC_DATA_WIDTH*5-1 downto MAC_DATA_WIDTH*4) <=
+        in_zero_point when s_reg0_m_axis_force_zero = '1' else s_reg1_s_axis_input_data;
     s_reg1_s_axis_tdata(MAC_DATA_WIDTH*4-1 downto MAC_DATA_WIDTH*3) <= s_reg1_s_axis_filter0_data;
     s_reg1_s_axis_tdata(MAC_DATA_WIDTH*3-1 downto MAC_DATA_WIDTH*2) <= s_reg1_s_axis_filter1_data;
     s_reg1_s_axis_tdata(MAC_DATA_WIDTH*2-1 downto MAC_DATA_WIDTH*1) <= s_reg1_s_axis_filter2_data;

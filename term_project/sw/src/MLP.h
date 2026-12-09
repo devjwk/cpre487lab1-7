@@ -26,9 +26,11 @@ using namespace ML;
 #define MLP_CTRLB_SWAP_ACTIVATIONS      (1 << 1)
 #define MLP_CTRLB_MAX_POOLING           (1 << 2)
 #define MLP_CTRLB_RELU                  (1 << 3)
-// [Iter2 v1] Added: Zero-skipping control reg (0x08) & read-only HW counters (0x50, 0x54)
+// [Iter2 v1 / Iter5 v4] Zero-skipping & 64 KB compressed BRAM control reg (0x08) & counters (0x50, 0x54)
 #define MLP_SKIP_CTRL                   (MLP_CONV_BASEADDR + 0x08)
 #define MLP_SKIP_CTRL_ENABLE            (1 << 8)
+#define MLP_SKIP_CTRL_COMP_WR           (1 << 9)
+#define MLP_SKIP_CTRL_COMP_RD           (1 << 10)
 #define MLP_FILTER_W                    (MLP_CONV_BASEADDR + 0x0C)
 #define MLP_FILTER_H                    (MLP_CONV_BASEADDR + 0x10)
 #define MLP_FILTER_C                    (MLP_CONV_BASEADDR + 0x14)
@@ -122,11 +124,12 @@ static inline void memcheck(void* dest, const void* src, ui32 len) {
 }
 
 static inline void runMemoryTest() {
-    std::cout << "Starting DMA Transfer Test!\n";
-    memcheck_write(MLP_INPUTS, (1 << 17), 14);
-    memcheck_write(MLP_OUTPUTS, (1 << 17), 15);
-    memcheck_verify(MLP_INPUTS, (1 << 17), 14);
-    memcheck_verify(MLP_OUTPUTS, (1 << 17), 15);
+    // [Iter5 v4] Changed: Activation banks shrunk from 128 KB (1<<17) to 64 KB (1<<16) via Bitmask compression
+    std::cout << "Starting DMA Transfer Test (64 KB Compressed Activation Banks)!\n";
+    memcheck_write(MLP_INPUTS, (1 << 16), 14);
+    memcheck_write(MLP_OUTPUTS, (1 << 16), 15);
+    memcheck_verify(MLP_INPUTS, (1 << 16), 14);
+    memcheck_verify(MLP_OUTPUTS, (1 << 16), 15);
 
     std::cout << "Write to bank 0\n";
     memcheck_write(MLP_FILTER0, (1 << 11), 10);
@@ -140,8 +143,8 @@ static inline void runMemoryTest() {
     memcheck_write(MLP_FILTER1, (1 << 11), 21);
     memcheck_write(MLP_FILTER2, (1 << 11), 22);
     memcheck_write(MLP_FILTER3, (1 << 11), 23);
-    memcheck_verify(MLP_INPUTS, (1 << 17), 14);
-    memcheck_verify(MLP_OUTPUTS, (1 << 17), 15);
+    memcheck_verify(MLP_INPUTS, (1 << 16), 14);
+    memcheck_verify(MLP_OUTPUTS, (1 << 16), 15);
 
     std::cout << "Verify bank 1\n";
     memcheck_verify(MLP_FILTER0, (1 << 11), 20);
@@ -155,8 +158,8 @@ static inline void runMemoryTest() {
     memcheck_verify(MLP_FILTER1, (1 << 11), 11);
     memcheck_verify(MLP_FILTER2, (1 << 11), 12);
     memcheck_verify(MLP_FILTER3, (1 << 11), 13);
-    memcheck_verify(MLP_INPUTS, (1 << 17), 15);
-    memcheck_verify(MLP_OUTPUTS, (1 << 17), 14);
+    memcheck_verify(MLP_INPUTS, (1 << 16), 15);
+    memcheck_verify(MLP_OUTPUTS, (1 << 16), 14);
 }
 
 #endif
